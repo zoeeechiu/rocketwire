@@ -191,7 +191,7 @@ function renderConnSVG(conn){
   const oc=othId?sc.connectors.find(c=>c.id===othId):null;
   const os=oc&&!oc.isSplice?sc.systems.find(s=>s.id===oc.systemId):null;
 
-  if(sys){const t=document.createElement('div');t.className='conn-vis-block';t.innerHTML=`<div class="conn-tag">↖ ${sys.name}</div><div style="font-size:10px;color:#bbb;margin-top:3px">male side</div>`;row.appendChild(t);}
+  if(sys){const t=document.createElement('div');t.className='conn-vis-block';t.innerHTML=`<div class="conn-tag">↖ ${sys.name}</div><div style="font-size:10px;color:#bbb;margin-top:3px">${(conn.gender||'male')} side</div>`;row.appendChild(t);}
   // Gender determines which side is the "active" (alpha=1) connector
   const isFemale=(conn.gender==='female');
   // Left connector = this connector being edited (always full opacity)
@@ -209,11 +209,20 @@ function renderConnSVG(conn){
   const sep=document.createElement('div');sep.innerHTML='<div style="font-size:22px;color:#c0392b;align-self:center">↔</div>';row.appendChild(sep);
   const fb=document.createElement('div');fb.className='conn-vis-block';
   // Right side label shows opposite gender (auto-derived)
-  const oppGender=isFemale?'MALE':'FEMALE';
-  const fl=document.createElement('div');fl.className='vis-lbl';fl.textContent=oppGender;fl.style.cssText='font-size:11px;font-weight:700;color:#888;margin-bottom:6px';
+  let fl;
+  if(oc){
+    if(conn._otherGender===undefined)conn._otherGender=oc.gender||'male';
+    fl=document.createElement('select');
+    fl.style.cssText='margin-bottom:6px;padding:4px 8px;border:1px solid #e2e5ea;border-radius:6px;font-size:12px;font-weight:600;color:#c0392b;background:#fceae8;cursor:pointer;outline:none;width:90px';
+    fl.innerHTML='<option value="male">MALE</option><option value="female">FEMALE</option>';
+    fl.value=conn._otherGender;
+    fl.onchange=()=>{if(draftConn){draftConn._otherGender=fl.value;renderConnSVG(draftConn);}};
+  } else {
+    fl=document.createElement('div');fl.className='vis-lbl';fl.textContent=isFemale?'MALE':'FEMALE';fl.style.cssText='font-size:11px;font-weight:700;color:#888;margin-bottom:6px';
+  }
   fb.appendChild(fl);fb.appendChild(buildSVG(0.5));row.appendChild(fb);
   const rt=document.createElement('div');rt.className='conn-vis-block';
-  if(oc)rt.innerHTML=`<div class="conn-tag">#${oc.num}${os?' · '+os.name:''} ↗</div><div style="font-size:10px;color:#bbb;margin-top:3px">female side</div>`;
+  if(oc)rt.innerHTML=`<div class="conn-tag">#${oc.num}${os?' · '+os.name:''} ↗</div><div style="font-size:10px;color:#bbb;margin-top:3px">${conn._otherGender||oc.gender||'male'} side</div>`;
   else rt.innerHTML='<div style="font-size:11px;color:#bbb">Not mated</div>';
   row.appendChild(rt);
   area.appendChild(row);
@@ -391,8 +400,6 @@ function connectToExisting(){
       conn.pins=other.pins;
       if(other.cols)conn.cols=other.cols; else delete conn.cols;
       if(other.rows)conn.rows=other.rows; else delete conn.rows;
-      // Mated pair = opposite genders (same rule as Add System → existing)
-      if(other.gender)conn.gender=other.gender==='male'?'female':'male';
     }
     // 2) Copy channel names + wire colors pin-for-pin across the full
     //    (matched) pin count.
@@ -424,6 +431,13 @@ function saveConn(){
     conn.customName=draftConn.customName;
     conn.name=draftConn.name;
     conn.gender=draftConn.gender;
+    // Mated connector's gender, edited from this page
+    if(draftConn._otherGender){
+      const w=sc.wires.find(w=>w.fromConn===conn.id||w.toConn===conn.id);
+      const oid=w?(w.fromConn===conn.id?w.toConn:w.fromConn):null;
+      const oth=oid?sc.connectors.find(c=>c.id===oid):null;
+      if(oth)oth.gender=draftConn._otherGender;
+    }
     conn.pins=draftConn.pins;
     conn.cols=draftConn.cols;
     conn.rows=draftConn.rows;
@@ -443,15 +457,6 @@ function saveConn(){
     // the same net can (and often does) sit at a different pin number on
     // each connector it appears on; only the name and color travel with it.
     syncNetColors(conn);
-    // Auto-flip mated connector gender
-    if(conn.gender){
-      const wire=sc.wires.find(w=>w.fromConn===conn.id||w.toConn===conn.id);
-      if(wire){
-        const othId=wire.fromConn===conn.id?wire.toConn:wire.fromConn;
-        const other=sc.connectors.find(c=>c.id===othId);
-        if(other)other.gender=conn.gender==='male'?'female':'male';
-      }
-    }
   }
   draftConn=null;
   save();notify('Connector saved','ok');goPage('pg-canvas');

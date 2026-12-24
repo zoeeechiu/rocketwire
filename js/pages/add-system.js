@@ -173,8 +173,8 @@ function commitAdd(){
     const ex=sc.connectors.find(c=>c.id===existId);
     const num=sc.connectors.length+1;
     const ncid='c'+Date.now();
-    // Mating connector gets the opposite gender, matching how connecting two
-    // connectors elsewhere in the app auto-flips gender for the mated pair
+    // Default to the opposite gender, but it's only a default — either side
+    // can be changed freely (male↔male, female↔female are allowed).
     const gender=ex?.gender?(ex.gender==='male'?'female':'male'):'male';
     const newConn={id:ncid,systemId:sysId,type:ex?.type||'Amphenol 9-35',customName:ex?.customName||'',pins:ex?.pins||6,channels:[...(ex?.channels||[])],colors:[...(ex?.colors||[])],gender,num};
     if(ex?.cols){newConn.cols=ex.cols;}
