@@ -82,8 +82,8 @@ function renderHarness(){
   const rows=buildHarnessRows();
   const sections=[
     {key:'board',title:'Board to board cable'},
-    {key:'other',title:'Board to other harness'},
-    {key:'none',title:'Harness to harness'}
+    {key:'other',title:'Board to system harness'},
+    {key:'none',title:'System to system'}
   ];
   let html='<div class="hx-wrap"><div class="hx-title">Wiring Harness</div>';
   let any=false;
@@ -92,7 +92,7 @@ function renderHarness(){
     if(!list.length&&s.key==='none')return;
     if(list.length)any=true;
     html+=`<section class="hx-card"><h3>${s.title}<span class="hx-count">${list.length}</span></h3>
-      <div class="hx-row hx-head"><div>${s.key==='other'?'Board / system names':'Board names'}</div><div>Connector type</div><div>Part number</div><div>Inventory</div><div>Length (in)</div></div>`;
+      <div class="hx-row hx-head"><div>${s.key==='other'?'Board / system names':s.key==='none'?'System names':'Board names'}</div><div>Connector type</div><div>Part number</div><div>Inventory</div><div>Length (in)</div></div>`;
     if(!list.length)html+='<div class="hx-empty">No wires</div>';
     list.forEach(r=>{
       const id=harnessEsc(r.wire.id);
