@@ -61,7 +61,12 @@ function openHarness(){goPage('pg-sheet');}
 function harnessSet(wireId,field,val){
   for(const sc of harnessScopes()){
     const w=(sc.wires||[]).find(x=>x.id===wireId);
-    if(w){w[field]=val;save();return;}
+    if(w){
+      // Length is the same value as the canvas wire length (inches)
+      if(field==='length'){const n=parseFloat(val);w.length=(n>0)?n:null;}
+      else w[field]=val;
+      save();return;
+    }
   }
 }
 
@@ -87,15 +92,15 @@ function renderHarness(){
     if(!list.length&&s.key==='none')return;
     if(list.length)any=true;
     html+=`<section class="hx-card"><h3>${s.title}<span class="hx-count">${list.length}</span></h3>
-      <div class="hx-row hx-head"><div>${s.key==='other'?'Board / system names':'Board names'}</div><div>Connector type</div><div>Part number</div><div>Inventory</div><div>Length (ft)</div></div>`;
+      <div class="hx-row hx-head"><div>${s.key==='other'?'Board / system names':'Board names'}</div><div>Connector type</div><div>Part number</div><div>Inventory</div><div>Length (in)</div></div>`;
     if(!list.length)html+='<div class="hx-empty">No wires</div>';
     list.forEach(r=>{
       const id=harnessEsc(r.wire.id);
-      const inp=(f,v)=>`<div><input value="${harnessEsc(v||'')}" oninput="harnessSet('${id}','${f}',this.value)"></div>`;
+      const inp=(f,v)=>`<div><input ${f==='length'?'type="number" min="0" step="0.1" ':''}value="${harnessEsc(v||'')}" oninput="harnessSet('${id}','${f}',this.value)"></div>`;
       html+=`<div class="hx-row">
         <div class="hx-txt"><b>${harnessEsc(r.L.name)}</b> <i>to</i> <b>${harnessEsc(r.R.name)}</b></div>
         <div class="hx-txt">${harnessCableHtml(r.L.conn)} <i>to</i> ${harnessCableHtml(r.R.conn)}</div>
-        ${inp('partNumber',r.wire.partNumber)}${inp('inventory',r.wire.inventory)}${inp('lengthFt',r.wire.lengthFt)}
+        ${inp('partNumber',r.wire.partNumber)}${inp('inventory',r.wire.inventory)}${inp('length',r.wire.length)}
       </div>`;
     });
     html+='</section>';
