@@ -1,31 +1,3 @@
-function exportCSV(){
-  const sc=scope();if(!sc)return;
-  let csv='System,Connector #,Splice,Type,Pins,Pin,Channel,Color\n';
-  sc.connectors.forEach(conn=>{
-    const sys=conn.isSplice?null:sc.systems.find(s=>s.id===conn.systemId);
-    conn.channels.slice(0,conn.pins).forEach((ch,i)=>{
-      csv+=`"${sys?.name||'—'}",${conn.num},${conn.isSplice?'Yes':'No'},"${conn.customName||conn.type}",${conn.pins},${i+1},"${ch}","${conn.colors?.[i]||''}"\n`;
-    });
-  });
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download=(ST.projects.find(p=>p.id===activeProjId)?.name||'project').replace(/\s+/g,'_')+'_wiring.csv';
-  a.click();notify('CSV exported','ok');
-}
-function exportPDF(){
-  const sc=scope();if(!sc)return;
-  const pname=ST.projects.find(p=>p.id===activeProjId)?.name||'Project';
-  const rows=sc.connectors.map(conn=>{
-    const sys=conn.isSplice?null:sc.systems.find(s=>s.id===conn.systemId);
-    return conn.channels.slice(0,conn.pins).map((ch,i)=>
-      `<tr><td>${sys?.name||'—'}</td><td>#${conn.num}</td><td>${conn.isSplice?'Splice':''}</td><td>${conn.customName||conn.type}</td><td>${i+1}</td><td>${ch}</td><td style="color:${WHX[conn.colors?.[i]]||'#c0392b'};font-weight:600">${conn.colors?.[i]||''}</td></tr>`
-    ).join('');
-  }).join('');
-  const win=window.open('','_blank');
-  win.document.write(`<!DOCTYPE html><html><head><title>${pname}</title><style>body{font-family:system-ui,sans-serif;padding:24px}h1{font-size:18px;margin-bottom:4px}p{font-size:12px;color:#aaa;margin-bottom:18px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #e2e5ea;padding:7px 10px;text-align:left}th{background:#f2f4f7;font-weight:600}</style></head><body><h1>${pname}</h1><p>Wiring report — ${new Date().toLocaleDateString()}</p><table><tr><th>System</th><th>Connector</th><th>Splice</th><th>Type</th><th>Pin</th><th>Channel</th><th>Color</th></tr>${rows}</table></body></html>`);
-  win.print();notify('PDF ready','ok');
-}
-
 // ═══════════════════════════════════════════════════════
 // RESIZE
 // ═══════════════════════════════════════════════════════

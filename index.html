@@ -50,8 +50,6 @@
       <button class="cv-btn" onclick="zoomBy(0.87)">－ Zoom</button>
       <button class="cv-btn" onclick="fitView()">Fit view</button>
       <button class="cv-btn" onclick="reqAuth(()=>goAdd())">+ Add system</button>
-      <button class="cv-btn" onclick="exportCSV()">CSV</button>
-      <button class="cv-btn" onclick="exportPDF()">PDF</button>
     </div>
     <div class="zoom-badge" id="zlbl">100%</div>
   </div>
@@ -73,12 +71,16 @@
         <div class="leg-row"><div class="leg-box"></div><span>System</span></div>
       </div>
       <div class="rp-sec">
-        <h5>Export</h5>
-        <button class="cv-btn" style="width:100%;margin-bottom:6px" onclick="exportCSV()">Export CSV</button>
-        <button class="cv-btn" style="width:100%" onclick="exportPDF()">Export PDF</button>
+        <h5>Inventory</h5>
+        <button class="cv-btn" style="width:100%" onclick="openHarness()">Wiring Harness</button>
       </div>
     </div>
   </div>
+</div>
+
+<!-- WIRING HARNESS SHEET -->
+<div class="page" id="pg-sheet" >
+  <div id="sheet-body"></div>
 </div>
 
 <!-- CONNECTOR PAGE -->
@@ -290,21 +292,22 @@
 <div id="ctx"></div>
 <div id="notif"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase.js?v=1790380000"></script>
-  <script src="js/constants.js?v=1790380000"></script>
-  <script src="js/state.js?v=1790380000"></script>
-  <script src="js/project-sync.js?v=1790380000"></script>
-  <script src="js/storage.js?v=1790380000"></script>
-  <script src="js/undo.js?v=1790380000"></script>
-  <script src="js/pages/home.js?v=1790380000"></script>
-  <script src="js/folders.js?v=1790380000"></script>
-  <script src="js/canvas/routing.js?v=1790380000"></script>
-  <script src="js/canvas/draw.js?v=1790380000"></script>
-  <script src="js/canvas/events.js?v=1790380000"></script>
-  <script src="js/splice.js?v=1790380000"></script>
-  <script src="js/panels.js?v=1790380000"></script>
-  <script src="js/pages/connector.js?v=1790380000"></script>
-  <script src="js/pages/add-system.js?v=1790380000"></script>
-  <script src="js/export.js?v=1790380000"></script>
+  <script src="js/supabase.js?v=1790380004"></script>
+  <script src="js/constants.js?v=1790380004"></script>
+  <script src="js/state.js?v=1790380004"></script>
+  <script src="js/project-sync.js?v=1790380004"></script>
+  <script src="js/storage.js?v=1790380004"></script>
+  <script src="js/undo.js?v=1790380004"></script>
+  <script src="js/pages/home.js?v=1790380004"></script>
+  <script src="js/folders.js?v=1790380004"></script>
+  <script src="js/canvas/routing.js?v=1790380004"></script>
+  <script src="js/canvas/draw.js?v=1790380004"></script>
+  <script src="js/canvas/events.js?v=1790380004"></script>
+  <script src="js/splice.js?v=1790380004"></script>
+  <script src="js/panels.js?v=1790380004"></script>
+  <script src="js/pages/connector.js?v=1790380004"></script>
+  <script src="js/pages/add-system.js?v=1790380004"></script>
+  <script src="js/pages/harness.js?v=1790380004"></script>
+  <script src="js/export.js?v=1790380004"></script>
 </body>
 </html>

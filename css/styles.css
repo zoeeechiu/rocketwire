@@ -144,3 +144,21 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .sp-ch-row select,.sp-ch-row input{padding:5px 7px;border:1px solid #e2e5ea;border-radius:5px;font-size:11px;outline:none;background:#fff;width:100%}
 .sp-ch-row select:focus,.sp-ch-row input:focus{border-color:#c0392b}
 .sp-sect-hdr{font-size:10px;font-weight:700;color:#bbb;text-transform:uppercase;letter-spacing:.6px;margin:12px 0 6px;padding-top:8px;border-top:1px solid #f0f0f0}
+/* WIRING HARNESS */
+#pg-sheet{overflow:auto;background:#f2f4f7}
+.hx-wrap{width:max-content;min-width:min(1180px,100%);max-width:none;margin:0 auto;padding:30px 24px 60px}
+.hx-title{font-size:20px;font-weight:600;margin-bottom:18px}
+.hx-card{background:#fff;border:1px solid #e2e5ea;border-radius:12px;margin-bottom:20px;overflow:hidden}
+.hx-card h3{display:flex;align-items:center;justify-content:space-between;background:#c0392b;color:#fff;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:10px 16px}
+.hx-count{background:rgba(255,255,255,.22);border-radius:10px;padding:1px 8px;font-size:11px;letter-spacing:0}
+.hx-row{display:grid;grid-template-columns:minmax(330px,1.2fr) minmax(330px,1.2fr) 130px 130px 110px;gap:14px;align-items:center;padding:9px 16px;border-top:1px solid #f0f1f4;white-space:nowrap}
+.hx-head{background:#fafbfc;border-top:none;font-size:10px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.7px;padding:8px 16px;border-bottom:1px solid #e2e5ea}
+.hx-txt{font-size:14px;color:#555}
+.hx-txt b{font-weight:600;color:#1a1a2e}
+.hx-txt i{font-style:normal;font-size:11px;color:#aaa;margin:0 5px}
+.hx-g{font-weight:700;font-size:12px;padding:1px 8px;border-radius:10px;text-transform:uppercase;letter-spacing:.3px}
+.hx-male{background:#fceae8;color:#c0392b}
+.hx-female{background:#f3e8f5;color:#7d3c98}
+.hx-row input{width:100%;border:1px solid #e2e5ea;border-radius:6px;padding:6px 9px;font-size:13px;outline:none;background:#fafbfc}
+.hx-row input:focus{border-color:#c0392b;background:#fff}
+.hx-empty{color:#aaa;font-size:13px;padding:14px 16px}

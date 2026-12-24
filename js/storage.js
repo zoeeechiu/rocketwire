@@ -379,7 +379,7 @@ function loadFromCloud() { return pullFromCloud({ manual: true }); }
 // in the middle of editing a connector / splice / new system.
 function autoPull() {
   if (!sbUser) return;
-  if (['pg-conn', 'pg-add', 'pg-splice'].includes(currentPage)) return;
+  if (['pg-conn', 'pg-add', 'pg-splice', 'pg-sheet'].includes(currentPage)) return;
   if (Date.now() - _lastAutoPull < 3000) return;
   _lastAutoPull = Date.now();
   pullFromCloud();
@@ -462,6 +462,7 @@ function goPage(id) {
   if (id === 'pg-conn') { renderConnPage(); }
   if (id === 'pg-add') { initAdd(); }
   if (id === 'pg-splice') { initSplicePage(); }
+  if (id === 'pg-sheet') { renderHarness(); }
 }
 
 function buildBC(pageId) {
@@ -497,7 +498,7 @@ function buildBC(pageId) {
         bc.appendChild(btn(sc.label, false, () => { navStack = navStack.slice(0, i + 1); goPage('pg-canvas'); }));
       });
       bc.appendChild(sep());
-      const labels = { 'pg-conn': 'Connector', 'pg-add': 'Add system', 'pg-splice': 'Splice' };
+      const labels = { 'pg-conn': 'Connector', 'pg-add': 'Add system', 'pg-splice': 'Splice', 'pg-sheet': 'Wiring Harness' };
       bc.appendChild(btn(labels[pageId] || pageId, true, null));
     }
   }
