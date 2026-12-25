@@ -137,3 +137,35 @@ function bezierHitsBox(ax,ay,c1x,c1y,c2x,c2y,bx,by,box){
   }
   return false;
 }
+
+
+// ── AUTO-SIZE SYSTEMS ──
+// A system box is sized from the connectors on its edges: CONN_SPACING between
+// neighbouring dots (the spacing of three connectors on a default 60-high box),
+// and the same distance from the outer dots to the corners. It grows AND
+// shrinks with the connector count, but never below the default size it was
+// created with. Resizing happens around the box's centre.
+const CONN_SPACING=15;
+function systemMinSize(sys){
+  return{w:Math.max(140,(sys.name||'').length*8+20),h:60};
+}
+function autoSizeSystems(sc){
+  const changedSys=[];
+  (sc.systems||[]).forEach(sys=>{
+    const cnt={left:0,right:0,top:0,bottom:0};
+    sc.connectors.forEach(c=>{
+      if(c.systemId!==sys.id||(c.isSplice&&!c.systemId))return;
+      const e=bestEdgeForConn(c,sys,sc);
+      if(cnt[e]!==undefined)cnt[e]++;
+    });
+    const min=systemMinSize(sys);
+    const newH=Math.max(min.h,(Math.max(cnt.left,cnt.right)+1)*CONN_SPACING);
+    const newW=Math.max(min.w,(Math.max(cnt.top,cnt.bottom)+1)*CONN_SPACING);
+    if(Math.abs(newH-sys.h)>0.01||Math.abs(newW-sys.w)>0.01){
+      sys.x+=(sys.w-newW)/2;sys.y+=(sys.h-newH)/2;
+      sys.w=newW;sys.h=newH;
+      changedSys.push(sys);
+    }
+  });
+  return changedSys;
+}

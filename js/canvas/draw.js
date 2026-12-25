@@ -12,6 +12,10 @@ function redraw(){
   ctx.restore();
 
   const sc=scope();if(!sc)return;
+  // Size each box to its connectors (grow or shrink, never below default),
+  // nudging any neighbours out of the way
+  const grownSys=autoSizeSystems(sc);
+  if(grownSys.length){grownSys.forEach(g=>pushBoxes(g));save();}
   const showCnum=document.getElementById('v-cnum')?.checked;
   const showCtype=document.getElementById('v-ctype')?.checked;
   const showWlen=document.getElementById('v-wlen')?.checked;
