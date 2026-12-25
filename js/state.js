@@ -12,6 +12,7 @@ let authCb       = null;
 let newConnTemp  = null;
 let draftConn    = null; // working copy while editing connector — committed on Save
 let spliceState  = null; // {wireId, t, fromConnId, isConnEdit, connId}
+let hoverConnId  = null; // connector under the mouse on the canvas (highlight)
 let wireChVis    = {}; // wireId -> bool
 
 // Camera

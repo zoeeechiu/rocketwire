@@ -165,6 +165,13 @@ function onMM(e){
   const r=cv.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(panSt.on){cam.x=panSt.cx+(sx-panSt.sx);cam.y=panSt.cy+(sy-panSt.sy);redraw();return;}
+  // Hover highlight for connectors (not while dragging)
+  if(!drag.on){
+    const hw=s2w(sx,sy);
+    const hc=hitConn(hw.x,hw.y);
+    const hid=hc?hc.id:null;
+    if(hid!==hoverConnId){hoverConnId=hid;redraw();}
+  }
   if(drag.on&&drag.target){
     const w=s2w(sx,sy);
     if(drag.isSplice){

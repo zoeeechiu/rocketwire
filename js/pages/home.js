@@ -207,7 +207,7 @@ async function doCopyProj(){
 function initCanvas(){
   cv=document.getElementById('cvs');
   sizeCanvas();
-  cv.onmousedown=onMD;cv.onmousemove=onMM;cv.onmouseup=onMU;
+  cv.onmousedown=onMD;cv.onmousemove=onMM;cv.onmouseup=onMU;cv.onmouseleave=()=>{if(hoverConnId){hoverConnId=null;redraw();}};
   cv.onwheel=onWheel;cv.oncontextmenu=onCtx;cv.ondblclick=onDbl;
   fitView();
 }

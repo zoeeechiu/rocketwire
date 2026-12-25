@@ -321,18 +321,21 @@ function redraw(){
   });
 
   // ── DRAW ALL CONNECTORS ON TOP (after all system boxes, labels never blocked) ──
-  sc.connectors.filter(c=>!c.isSplice&&c.systemId).forEach(conn=>{
+  sc.connectors.filter(c=>!c.isSplice&&c.systemId&&c.id!==hoverConnId).forEach(conn=>{
     drawConnectorDot(conn,sc,showCnum,showCtype);
   });
-  sc.connectors.filter(c=>c.isSplice).forEach(conn=>{
+  sc.connectors.filter(c=>c.isSplice&&c.id!==hoverConnId).forEach(conn=>{
     drawConnectorDot(conn,sc,showCnum,showCtype);
   });
+  // Hovered connector is drawn LAST so it sits on top of its neighbours
+  const hov=sc.connectors.find(c=>c.id===hoverConnId);
+  if(hov)drawConnectorDot(hov,sc,showCnum,showCtype,true);
 }
 
-function drawConnectorDot(conn,sc,showCnum,showCtype){
+function drawConnectorDot(conn,sc,showCnum,showCtype,hover){
   const ep=connEdgePos(conn);
   const sp=w2s(ep.x,ep.y);
-  const r=8*cam.scale;
+  const r=(hover?11:8)*cam.scale;
   ctx.save();
   ctx.beginPath();ctx.arc(sp.x,sp.y,r,0,Math.PI*2);
   ctx.fillStyle='#c0392b';ctx.fill();
@@ -347,11 +350,13 @@ function drawConnectorDot(conn,sc,showCnum,showCtype){
   else if(edge==='bottom'){lx=sp.x;ly=sp.y+off;}
   else                    {lx=sp.x;ly=sp.y-off;}
 
-  const fs=11*cam.scale;
-  const showCname=document.getElementById('v-cname')?.checked;
+  const fs=(hover?13:11)*cam.scale;
+  const showCname=hover||document.getElementById('v-cname')?.checked;
   let line1='',line2='',line3='';
-  if(showCnum)line1='#'+conn.num;
-  if(showCtype)line2=conn.isSplice?shortTypeLabel(conn.type):(conn.customName||shortTypeLabel(conn.type));
+  // On hover show everything, with the full (unabbreviated) connector type
+  if(showCnum||hover)line1='#'+conn.num;
+  if(hover)line2=conn.customName||conn.type;
+  else if(showCtype)line2=conn.isSplice?shortTypeLabel(conn.type):(conn.customName||shortTypeLabel(conn.type));
   if(showCname&&conn.name)line3=conn.name;
   if(line1||line2||line3){
     const lines=[line1,line2,line3].filter(Boolean);
@@ -361,12 +366,12 @@ function drawConnectorDot(conn,sc,showCnum,showCtype){
     if(edge==='left')bgX=lx-maxW;
     // Draw pill background
     // Solid white background so text is never obscured by wires
-    ctx.fillStyle='rgba(255,255,255,0.96)';ctx.beginPath();
+    ctx.fillStyle=hover?'#fff':'rgba(255,255,255,0.96)';ctx.beginPath();
     if(ctx.roundRect)ctx.roundRect(bgX-2,bgY-1,maxW+4,totalH+2,4);
     else ctx.rect(bgX-2,bgY-1,maxW+4,totalH+2);
     ctx.fill();
     // Subtle red tint border
-    ctx.strokeStyle='rgba(192,57,43,.25)';ctx.lineWidth=0.8*cam.scale;ctx.stroke();
+    ctx.strokeStyle=hover?'#c0392b':'rgba(192,57,43,.25)';ctx.lineWidth=(hover?1.5:0.8)*cam.scale;ctx.stroke();
     lines.forEach((ln,i)=>{
       ctx.fillStyle='#c0392b';
       ctx.font=`700 ${fs}px -apple-system,sans-serif`;
