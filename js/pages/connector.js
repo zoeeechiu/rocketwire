@@ -199,7 +199,7 @@ function renderConnSVG(conn){
         const xt=el('text',{x:px,y:py,'font-size':14,'font-weight':'900',fill:`rgba(255,255,255,${alpha})`,'text-anchor':'middle','dominant-baseline':'central','font-family':'sans-serif'},pin.lbl||String(pin.id));
         if(alpha===1){xt.style.cursor='pointer';xt.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
         svg.appendChild(xt);
-        svg.appendChild(el('text',{x:px,y:py+20,'font-size':9,'font-weight':'700',fill:`rgba(200,200,200,${alpha})`,'text-anchor':'middle','font-family':'sans-serif'},String(pin.id)));
+        svg.appendChild(el('text',{x:px,y:py+21,'font-size':11,'font-weight':'900',fill:`rgba(0,0,0,${alpha})`,'text-anchor':'middle','font-family':'sans-serif'},String(pin.id)));
       });
     }
     // Scrollable viewport: long connectors scroll instead of being cut off
