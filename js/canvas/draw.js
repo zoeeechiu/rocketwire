@@ -307,7 +307,8 @@ function redraw(){
     const sw=sys.w*cam.scale,sh=sys.h*cam.scale;
     ctx.save();
     ctx.shadowColor='rgba(0,0,0,.07)';ctx.shadowBlur=6;
-    ctx.fillStyle='#fff';
+    // Systems with "board" in the name (any case) are tinted light green
+    ctx.fillStyle=/board/i.test(sys.name||'')?'#e3f4e1':'#fff';
     ctx.beginPath();
     if(ctx.roundRect)ctx.roundRect(sp.x,sp.y,sw,sh,5*cam.scale);
     else ctx.rect(sp.x,sp.y,sw,sh);
