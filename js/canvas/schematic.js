@@ -217,10 +217,10 @@ function drawSchematic(sc){
   L.items.forEach(it=>it.lines.forEach(ln=>{
     ctx.save();
     ctx.lineJoin='miter';ctx.lineCap='butt';
-    ctx.strokeStyle='rgba(51,65,85,.55)';ctx.lineWidth=2.3*k;poly(ln.pts);       // casing so pale colours stay visible
-    ctx.strokeStyle=schLineColor(ln.net.color);ctx.lineWidth=1.3*k;poly(ln.pts);
+    // Same look as the channel wires in Harness View: plain colour line, no border
+    ctx.strokeStyle=schLineColor(ln.net.color);ctx.lineWidth=1.5*k;poly(ln.pts);
     const st=WSTRIPE[ln.net.color];
-    if(st){ctx.strokeStyle=st;ctx.setLineDash([5*k,5*k]);poly(ln.pts);ctx.setLineDash([]);}
+    if(st){ctx.strokeStyle=st;ctx.setLineDash([14*k,14*k]);poly(ln.pts);ctx.setLineDash([]);}
     ctx.restore();
   }));
   // Net names: decided per cable, never half on one end and half on the other.
