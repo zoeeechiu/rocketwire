@@ -178,3 +178,10 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .bd-del{margin-left:10px;background:none;border:none;color:#bbb;font-size:16px;line-height:1;cursor:pointer;padding:0 4px;border-radius:4px}
 .bd-del:hover{color:#c0392b;background:#fceae8}
 .bd-path{margin-left:10px;font-size:11px;font-weight:500;color:#999}
+
+/* CONNECTOR INVENTORY */
+#pg-connlist{overflow:auto;background:#f2f4f7}
+#pg-connlist .hx-wrap{min-width:min(900px,100%)}
+.cn-row{grid-template-columns:minmax(200px,1.2fr) 90px 140px 110px minmax(240px,1.8fr)}
+.cn-qty{font-size:14px;font-weight:700;color:#1a1a2e;padding-left:4px}
+.cn-on{overflow:hidden;text-overflow:ellipsis}
