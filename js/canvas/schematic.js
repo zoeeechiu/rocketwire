@@ -9,7 +9,7 @@
 // Positions / bends live in sys.sch and wire.sch, so nothing done here
 // changes the Harness View (and vice-versa).
 // ═══════════════════════════════════════════════════════
-const SCH={LANE:10,GROUP:24,MARGIN:14,STUB:24,SEP:6,MINH:60};
+const SCH={LANE:10,GROUP:24,MARGIN:14,STUB:24,SEP:6,MINH:60,GSEP:12};
 const schSizes=new Map();   // system id -> {w,h} from the last layout
 let schLay=null;            // last layout (used for hit testing)
 
@@ -63,6 +63,9 @@ function schBuildLayout(sc){
       if(gapX>=gapY){eA.edge=b.cx>=a.cx?'right':'left';eB.edge=b.cx>=a.cx?'left':'right';}
       else{eA.edge=b.cy>=a.cy?'bottom':'top';eB.edge=b.cy>=a.cy?'top':'bottom';}
       eA.other={x:b.cx,y:b.cy};eB.other={x:a.cx,y:a.cy};
+      // where the other box's facing side is (start point of the cable seen from this box)
+      const face=(e,o)=>e==='right'?{x:o.x1,y:o.cy}:e==='left'?{x:o.x2,y:o.cy}:e==='bottom'?{x:o.cx,y:o.y1}:{x:o.cx,y:o.y2};
+      eA.S=face(eA.edge,b);eB.S=face(eB.edge,a);
       return;
     }
     // cable to a splice junction: leave on the side that faces it
@@ -71,7 +74,7 @@ function schBuildLayout(sc){
       const o=it.ends[1-k],c=center(e.sys),sz=size(e.sys);
       const dx=o.x-c.x,dy=o.y-c.y;
       e.edge=(Math.abs(dx)/sz.w>=Math.abs(dy)/sz.h)?(dx>=0?'right':'left'):(dy>=0?'bottom':'top');
-      e.other={x:o.x,y:o.y};
+      e.other={x:o.x,y:o.y};e.S={x:o.x,y:o.y};
     });
   });
   // Cable ends the user has dragged elsewhere keep that side / position
@@ -117,6 +120,11 @@ function schBuildLayout(sc){
       g.e.box=b;
       pos+=(g.it.nets.length-1)*SCH.LANE+SCH.GROUP;
     });
+    if(list.every(g=>g.e.S)){
+      const Lc=list.map(g=>g.e.lane0+((g.it.nets.length-1)*SCH.LANE)/2);
+      const Sa=list.map(g=>vert?g.e.S.y:g.e.S.x);
+      schCloser(Lc,Sa).forEach((v,j)=>{list[j].e.closer=v;});
+    }
   });
   const lanePt=(e,i)=>{
     const b=e.box,a=e.lane0+i*SCH.LANE;
@@ -157,7 +165,7 @@ function schBuildLayout(sc){
         A=eA.junction?{x:jE.x,y:jE.y}:P;B=eA.junction?P:{x:jE.x,y:jE.y};
       } else {
         A=lanePt(eA,i);B=lanePt(eB,i);
-        pts=schRoute(A,B,i,n,m,i===mid?info:null,baseOv);
+        pts=schRoute(A,B,i,n,m,i===mid?info:null,baseOv,eA.closer||0,eB.closer||0);
         if(info.orient)it.mid=info;
       }
       return{net,pts,A,B,eA,eB};
@@ -170,6 +178,58 @@ function schBuildLayout(sc){
 // cables coming from the near side of the box sit on the outside of the
 // stack, cables from further away sit closer to the middle ("staircase").
 // Cables the user dragged are placed where they were dropped.
+// Sketch each cable's Z-route for a given order along the side and count how
+// often they cross; swap neighbours while that lowers the count, so a cable
+// from further away trades places with a closer one instead of crossing it.
+// How far each cable's vertical run is pulled toward the box so that cables
+// arriving from the same direction nest like a staircase instead of crossing.
+// Lc = lane centres in order along the side, Sa = where each cable comes from
+// (same axis). Cables whose source lies beyond their lane in the + direction
+// are nested so later lanes sit closer; the mirror image for the - direction.
+function schCloser(Lc,Sa){
+  const n=Lc.length,out=new Array(n).fill(0),tol=SCH.LANE;
+  let r=0;for(let j=0;j<n;j++)if(Sa[j]>Lc[j]+tol)out[j]=(r++)*SCH.GSEP;
+  r=0;for(let j=n-1;j>=0;j--)if(Sa[j]<Lc[j]-tol)out[j]=(r++)*SCH.GSEP;
+  return out;
+}
+function schUncross(nat,vert,c,z,Et){
+  const n=nat.length;
+  if(n<2||nat.some(g=>!g.e.S))return;
+  const F=p=>vert?{x:p.x,y:p.y}:{x:p.y,y:p.x};            // into the frame where the side is vertical
+  const len=vert?z.h:z.w,start0=vert?c.y-z.h/2:c.x-z.w/2;
+  const seg=(a,b,c2,d)=>{                                 // proper crossing of two axis-aligned segments
+    const o=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    const d1=o(a,b,c2),d2=o(a,b,d),d3=o(c2,d,a),d4=o(c2,d,b);
+    return d1*d2<0&&d3*d4<0;
+  };
+  const cost=order=>{
+    let total=0;order.forEach((g,gi)=>{total+=(g.it.nets.length-1)*SCH.LANE+(gi?SCH.GROUP:0);});
+    let pos=(len-total)/2,routes=[];
+    const Lcs=[],Sas=[];
+    order.forEach(g=>{Lcs.push(start0+pos+((g.it.nets.length-1)*SCH.LANE)/2);pos+=(g.it.nets.length-1)*SCH.LANE+SCH.GROUP;Sas.push(F(g.e.S).y);});
+    const clo=schCloser(Lcs,Sas);
+    order.forEach((g,gi)=>{
+      const Lc=Lcs[gi];
+      const S=F(g.e.S),xm=(S.x+Et)/2+Math.sign(Et-S.x)*clo[gi];
+      routes.push([[{x:S.x,y:S.y},{x:xm,y:S.y}],[{x:xm,y:S.y},{x:xm,y:Lc}],[{x:xm,y:Lc},{x:Et,y:Lc}]]);
+    });
+    let k=0;
+    for(let i=0;i<routes.length;i++)for(let j=i+1;j<routes.length;j++)
+      routes[i].forEach(a=>routes[j].forEach(b=>{if(seg(a[0],a[1],b[0],b[1]))k++;}));
+    return k;
+  };
+  let best=cost(nat);
+  for(let pass=0;pass<n*n&&best>0;pass++){
+    let improved=false;
+    for(let j=0;j<n-1;j++){
+      const t=nat.slice();[t[j],t[j+1]]=[t[j+1],t[j]];
+      const cst=cost(t);
+      if(cst<best){best=cst;t.forEach((g,i)=>nat[i]=g);improved=true;}
+    }
+    if(!improved)break;
+  }
+}
+
 function schOrderGroups(list,edge,vert,c,z){
   const edgeCoord=vert?(edge==='right'?c.x+z.w/2:c.x-z.w/2):(edge==='bottom'?c.y+z.h/2:c.y-z.h/2);
   const side=g=>(vert?g.e.other.y<c.y:g.e.other.x<c.x)?0:1;
@@ -177,6 +237,7 @@ function schOrderGroups(list,edge,vert,c,z){
   const along=g=>vert?g.e.other.y:g.e.other.x;
   const nat=list.filter(g=>!g.e.ov),man=list.filter(g=>g.e.ov);
   nat.sort((p,q)=>(side(p)-side(q))||(side(p)===0?dist(p)-dist(q):dist(q)-dist(p))||(along(p)-along(q)));
+  schUncross(nat,vert,c,z,edgeCoord);
   if(man.length){
     // where would each natural group sit if laid out alone? merge by that
     let total=0;nat.forEach((g,gi)=>{total+=(g.it.nets.length-1)*SCH.LANE+(gi?SCH.GROUP:0);});
@@ -212,13 +273,13 @@ function schPickMid(A,B,obs,pref,lo,hi,hy,hx){
 }
 
 // ── orthogonal routing ──
-function schRoute(A,B,i,n,m,info,baseOv){
+function schRoute(A,B,i,n,m,info,baseOv,cA,cB){
   const S=SCH.STUB,SEP=SCH.SEP;
   const hA=A.dx!==0,hB=B.dx!==0;
-  if(hA&&hB)return schRouteHH(A,B,i,n,m,info,false,baseOv);
+  if(hA&&hB)return schRouteHH(A,B,i,n,m,info,false,baseOv,cA,cB);
   if(!hA&&!hB){
     const T=p=>({x:p.y,y:p.x,dx:p.dy,dy:p.dx});
-    const pts=schRouteHH(T(A),T(B),i,n,m,info,true,baseOv);
+    const pts=schRouteHH(T(A),T(B),i,n,m,info,true,baseOv,cA,cB);
     return pts.map(p=>[p[1],p[0]]);
   }
   // one horizontal exit, one vertical exit: a single elbow when it fits
@@ -229,7 +290,7 @@ function schRoute(A,B,i,n,m,info,baseOv){
   };
   return hA?L(A,B):L(B,A).reverse();
 }
-function schRouteHH(A,B,i,n,m,info,swap,baseOv){
+function schRouteHH(A,B,i,n,m,info,swap,baseOv,cA,cB){
   const S=SCH.STUB,SEP=SCH.SEP;
   const dir=(B.y-A.y)>=0?1:-1,sgnX=(B.x-A.x)>=0?1:-1;
   const rec=(orient,pos,base,lo,hi,cmin,cmax)=>{if(info){info.orient=swap?(orient==='v'?'h':'v'):orient;info.pos=pos;info.base=base;info.lo=lo;info.hi=hi;info.cmin=cmin;info.cmax=cmax;}};
@@ -239,7 +300,7 @@ function schRouteHH(A,B,i,n,m,info,swap,baseOv){
     const lo=Math.min(A.x,B.x)+6,hi=Math.max(A.x,B.x)-6;
     const st=Math.min(SEP,(hi-lo)/(n+1));
     const half=((n-1)/2)*st;
-    const base=(baseOv!=null)?baseOv:(A.x+B.x)/2;
+    const base=((baseOv!=null)?baseOv:(A.x+B.x)/2)+sgnX*((cB||0)-(cA||0));
     const cmin=lo+half,cmax=hi-half;
     const c0=Math.min(cmax,Math.max(cmin,base+m));
     const xm=c0+(dir>0?-1:1)*sgnX*(i-(n-1)/2)*st;
