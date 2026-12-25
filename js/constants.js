@@ -23,9 +23,9 @@ function wireCss(name){
     ? `repeating-linear-gradient(135deg,${WHX[name]} 0 10px,${WSTRIPE[name]} 10px 20px)`
     : (WHX[name]||'#fff');
 }
-const AUTO_PINS = {'Amphenol 9-35':6,'Amphenol 13-pin':13,'Amphenol 9-98':3,'XT60':2,'XT30':2,'DSUB-9':9,'DSUB-15':15,'DSUB-25':25,'DSUB-37':37};
+const AUTO_PINS = {'Amphenol 9-35':6,'Amphenol 13-pin':13,'Amphenol 9-98':3,'XT60':2,'XT60 x2':4,'XT30':2,'DSUB-9':9,'DSUB-15':15,'DSUB-25':25,'DSUB-37':37};
 // Connectors where user cannot change pin count
-const FIXED_PINS = new Set(['Amphenol 9-35','Amphenol 13-pin','Amphenol 9-98','XT60','XT30','DSUB-9','DSUB-15','DSUB-25','DSUB-37']);
+const FIXED_PINS = new Set(['Amphenol 9-35','Amphenol 13-pin','Amphenol 9-98','XT60','XT60 x2','XT30','DSUB-9','DSUB-15','DSUB-25','DSUB-37']);
 const PAD = 20; // collision padding around boxes
 const GRID = 14; // routing grid cell size (world units)
 
@@ -281,6 +281,8 @@ const PINOUTS = {
   ]},
   'Molex':{shape:'rect_grid',fixedPins:null,pins:[]},
   'XT60':{shape:'xt',W:60,H:44,fixedPins:2,pins:[{id:1,dx:-16,dy:0,lbl:'+'},{id:2,dx:16,dy:0,lbl:'−'}]},
+  // Two separate XT60 housings stacked vertically (not joined): pins 1-2 on top, 3-4 below
+  'XT60 x2':{shape:'xt',W:60,H:44,bodyH:100,fixedPins:4,groups:[[0,-28],[0,28]],pins:[{id:1,dx:-16,dy:-28,lbl:'+'},{id:2,dx:16,dy:-28,lbl:'−'},{id:3,dx:-16,dy:28,lbl:'+'},{id:4,dx:16,dy:28,lbl:'−'}]},
   'XT30':{shape:'xt',W:48,H:36,fixedPins:2,pins:[{id:1,dx:-12,dy:0,lbl:'+'},{id:2,dx:12,dy:0,lbl:'−'}]},
   'JST':{shape:'rect_grid',fixedPins:null,pins:[]},
   'Custom':{shape:'rect_grid',fixedPins:null,pins:[]}

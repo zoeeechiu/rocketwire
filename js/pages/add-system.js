@@ -62,7 +62,7 @@ function renderAddForm(){
         <option value="DSUB-25">D-SUB 25</option>
         <option value="DSUB-37">D-SUB 37</option>
         <option value="Molex">Molex</option>
-        <option value="XT60">XT60</option>
+        <option value="XT60">XT60</option><option value="XT60 x2">XT60 x2</option>
         <option value="XT30">XT30</option>
         <option value="JST">JST</option>
         <option value="Custom">Custom…</option>

@@ -74,7 +74,7 @@ function renderConnSVG(conn){
     let bodyH;
     if(sh==='amphenol')bodyH=2*((layout.R||56)+12);
     else if(sh==='rect_grid'||sh==='rect')bodyH=gridH;
-    else bodyH=layout.H||44;
+    else bodyH=layout.bodyH||layout.H||44;
     const svgH=bodyH+60;
     const cx=svgW/2, cy=svgH/2;
     const svg=document.createElementNS(ns,'svg');
@@ -185,7 +185,10 @@ function renderConnSVG(conn){
     // ── XT60 / XT30 ──
     else if(shape==='xt'){
       const W=layout.W||60, H=layout.H||44;
-      svg.appendChild(el('rect',{x:cx-W/2,y:cy-H/2,width:W,height:H,rx:8,fill:`rgba(220,185,0,${alpha})`,stroke:`rgba(160,130,0,${alpha})`,'stroke-width':1.5}));
+      // One housing per group offset (XT60 x2 = two separate housings)
+      (layout.groups||[[0,0]]).forEach(([gx,gy])=>{
+        svg.appendChild(el('rect',{x:cx+gx-W/2,y:cy+gy-H/2,width:W,height:H,rx:8,fill:`rgba(220,185,0,${alpha})`,stroke:`rgba(160,130,0,${alpha})`,'stroke-width':1.5}));
+      });
       pins.forEach(pin=>{
         const px=cx+pin.dx, py=cy+pin.dy;
         const col=pin.lbl==='+'?`rgba(180,30,30,${alpha})`:`rgba(30,30,30,${alpha})`;
@@ -387,6 +390,49 @@ function renderCcSel(conn){
   sysSel.innerHTML=sc.systems.filter(s=>s.id!==conn.systemId).map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
   if(!sysSel.innerHTML){sysSel.innerHTML='<option value="">No other systems</option>';}
   onCcSys();
+  renderMirrorBtn(conn);
+}
+
+// The connector on the other end of this connector's wire (or null)
+function matedConnector(conn){
+  const sc=scope();if(!sc)return null;
+  const w=sc.wires.find(w=>w.fromConn===conn.id||w.toConn===conn.id);
+  if(!w)return null;
+  return sc.connectors.find(c=>c.id===(w.fromConn===conn.id?w.toConn:w.fromConn))||null;
+}
+function matedName(other){
+  const sc=scope();
+  if(other.isSplice)return 'Splice #'+other.num;
+  return sc.systems.find(s=>s.id===other.systemId)?.name||('connector #'+other.num);
+}
+function renderMirrorBtn(conn){
+  const b=document.getElementById('mirror-btn');if(!b)return;
+  const other=matedConnector(conn);
+  if(!other){b.style.display='none';return;}
+  b.style.display='block';
+  b.textContent='Mirror to '+matedName(other);
+}
+// Copy this connector's CURRENT (unsaved) pinout + net names onto the mated
+// connector. Only runs when the button is pressed; gender is left alone.
+function mirrorToOther(){
+  if(!ST.isLoggedIn){reqAuth(mirrorToOther);return;}
+  const sc=scope();
+  const conn=sc?.connectors.find(c=>c.id===activeConnId);
+  if(!conn||!draftConn)return;
+  const other=matedConnector(conn);
+  if(!other)return;
+  if(other.isSplice){notify('Splice connectors can’t be mirrored — edit the splice instead','err');return;}
+  const oldCh=[...(other.channels||[])],oldCol=[...(other.colors||[])];
+  other.type=draftConn.type;
+  other.customName=draftConn.type==='Custom'?(draftConn.customName||''):'';
+  other.pins=draftConn.pins;
+  if(draftConn.cols)other.cols=draftConn.cols;else delete other.cols;
+  if(draftConn.rows)other.rows=draftConn.rows;else delete other.rows;
+  other.channels=Array.from({length:other.pins},(_,i)=>draftConn.channels[i]||'');
+  other.colors=Array.from({length:other.pins},(_,i)=>draftConn.colors[i]||'red');
+  resyncSpliceRelationships(other,oldCh,oldCol);
+  save();
+  notify('Mirrored to '+matedName(other),'ok');
 }
 function onCcSys(){
   const sc=scope();
