@@ -180,8 +180,9 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .bd-path{margin-left:10px;font-size:11px;font-weight:500;color:#999}
 
 /* CONNECTOR INVENTORY */
-#pg-connlist{overflow:auto;background:#f2f4f7}
-#pg-connlist .hx-wrap{min-width:min(900px,100%)}
-.cn-row{grid-template-columns:minmax(200px,1.2fr) 90px 140px 110px minmax(240px,1.8fr)}
-.cn-qty{font-size:14px;font-weight:700;color:#1a1a2e;padding-left:4px}
-.cn-on{overflow:hidden;text-overflow:ellipsis}
+#pg-connlist{overflow-y:auto;overflow-x:hidden;background:#f2f4f7}
+#pg-connlist .hx-wrap{width:100%;min-width:0;max-width:980px}
+.cn-row{grid-template-columns:minmax(150px,.9fr) 72px 130px 100px minmax(180px,1.6fr);gap:12px}
+.cn-qty{font-size:14px;font-weight:700;color:#1a1a2e}
+.cn-row .hx-txt{white-space:normal}
+.cn-on{font-size:12px;line-height:1.35;color:#666;white-space:normal;overflow-wrap:anywhere}
