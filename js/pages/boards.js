@@ -13,11 +13,18 @@ const BOARD_REV_FIELDS=[
 
 function openBoards(){goPage('pg-boards');}
 
+const boardPaths=new Map(); // system -> where it lives (kept out of saved data)
 function listBoards(){
   const out=[];
-  harnessScopes().forEach(sc=>{
-    (sc.systems||[]).forEach(s=>{if(/board/i.test(s.name||''))out.push(s);});
-  });
+  boardPaths.clear();
+  // Walk the project root and every subsystem, remembering where each board
+  // lives (a board inside another system is not visible on the top canvas)
+  (function walk(scope,path){
+    (scope.systems||[]).forEach(s=>{
+      if(/board/i.test(s.name||'')){boardPaths.set(s,path.join(' › '));out.push(s);}
+      walk(s,path.concat(s.name));
+    });
+  })(navStack[0],[]);
   return out;
 }
 function findBoard(id){return listBoards().find(s=>s.id===id);}
@@ -54,7 +61,7 @@ function renderBoards(){
   if(!boards.length)html+='<div class="hx-empty">No boards yet — any system with “board” in its name will appear here.</div>';
   boards.forEach(s=>{
     const id=harnessEsc(s.id);
-    html+=`<div class="hx-row bd-row bd-name"><div><b>${harnessEsc(s.name)}</b><button class="bd-add" onclick="addBoardRev('${id}')">+ Rev</button></div><div></div><div></div><div></div><div></div></div>`;
+    html+=`<div class="hx-row bd-row bd-name"><div><b>${harnessEsc(s.name)}</b>${boardPaths.get(s)?`<span class="bd-path">inside ${harnessEsc(boardPaths.get(s))}</span>`:''}<button class="bd-add" onclick="addBoardRev('${id}')">+ Rev</button></div><div></div><div></div><div></div><div></div></div>`;
     s.revs.forEach((r,i)=>{
       html+=`<div class="hx-row bd-row"><div class="bd-rev">Rev ${i+1}${s.revs.length>1?`<button class="bd-del" title="Delete this rev" onclick="deleteBoardRev('${id}',${i})">×</button>`:''}</div>`+
         BOARD_REV_FIELDS.map(f=>`<div><input ${f.num?'type="number" min="0" step="1" ':''}value="${harnessEsc(r[f.key]??'')}" oninput="boardSet('${id}',${i},'${f.key}',this.value)"></div>`).join('')+'</div>';
