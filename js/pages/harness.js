@@ -32,16 +32,19 @@ function harnessCableEnd(c){
 
 function buildHarnessRows(){
   const rows={board:[],other:[],none:[]};
+  // Canvas order of every system, so rows can be grouped one system at a time
+  const sysOrd={};let n=0;
+  harnessScopes().forEach(sc=>(sc.systems||[]).forEach(sy=>{sysOrd[sy.id]=n++;}));
   harnessScopes().forEach(sc=>{
     (sc.wires||[]).forEach(w=>{
       const a=sc.connectors.find(c=>c.id===w.fromConn);
       const b=sc.connectors.find(c=>c.id===w.toConn);
       if(!a||!b)return;
       const end=c=>{
-        if(c.isSplice)return{name:'Splice #'+c.num,isBoard:false,conn:c};
+        if(c.isSplice)return{name:'Splice #'+c.num,isBoard:false,conn:c,ord:1e9+(c.num||0)};
         const sys=sc.systems.find(s=>s.id===c.systemId);
         const name=sys?sys.name:'?';
-        return{name,isBoard:/board/i.test(name),conn:c};
+        return{name,isBoard:/board/i.test(name),conn:c,ord:sysOrd[c.systemId]??1e8};
       };
       let L=end(a),R=end(b);
       let kind;
@@ -50,9 +53,14 @@ function buildHarnessRows(){
         kind='other';
         if(R.isBoard){const t=L;L=R;R=t;} // board always first
       } else kind='none';
+      // Earlier system always goes first, so its row group is complete
+      // before the next system starts (board-to-other keeps the board first)
+      if(kind!=='other'&&R.ord<L.ord){const t=L;L=R;R=t;}
       rows[kind].push({wire:w,L,R});
     });
   });
+  // One system at a time: group by first system, then by the second
+  Object.values(rows).forEach(list=>list.sort((p,q)=>(p.L.ord-q.L.ord)||(p.R.ord-q.R.ord)));
   return rows;
 }
 

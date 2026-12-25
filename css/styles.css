@@ -165,3 +165,15 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .hx-empty{color:#aaa;font-size:13px;padding:14px 16px}
 
 .conn-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
+
+/* BOARDS INVENTORY */
+#pg-boards{overflow:auto;background:#f2f4f7}
+#pg-boards .hx-wrap{min-width:min(900px,100%)}
+.bd-row{grid-template-columns:minmax(220px,1.4fr) repeat(2,130px) repeat(2,170px)}
+.bd-name{background:#fdf6f5;border-top:1px solid #f0f1f4}
+.bd-name b{font-size:14px;font-weight:700;color:#1a1a2e}
+.bd-add{margin-left:12px;background:#fff;border:1px solid #e2e5ea;border-radius:6px;padding:2px 9px;font-size:11px;font-weight:600;color:#c0392b;cursor:pointer}
+.bd-add:hover{background:#fceae8;border-color:#c0392b}
+.bd-rev{font-size:13px;color:#555;padding-left:16px}
+.bd-del{margin-left:10px;background:none;border:none;color:#bbb;font-size:16px;line-height:1;cursor:pointer;padding:0 4px;border-radius:4px}
+.bd-del:hover{color:#c0392b;background:#fceae8}

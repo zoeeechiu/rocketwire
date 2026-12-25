@@ -72,7 +72,8 @@
       </div>
       <div class="rp-sec">
         <h5>Inventory</h5>
-        <button class="cv-btn" style="width:100%" onclick="openHarness()">Wiring Harness</button>
+        <button class="cv-btn" style="width:100%;margin-bottom:6px" onclick="openHarness()">Wiring Harness</button>
+        <button class="cv-btn" style="width:100%" onclick="openBoards()">Boards</button>
       </div>
     </div>
   </div>
@@ -81,6 +82,11 @@
 <!-- WIRING HARNESS SHEET -->
 <div class="page" id="pg-sheet" >
   <div id="sheet-body"></div>
+</div>
+
+<!-- BOARDS INVENTORY -->
+<div class="page" id="pg-boards">
+  <div id="boards-body"></div>
 </div>
 
 <!-- CONNECTOR PAGE -->
@@ -295,22 +301,23 @@
 <div id="ctx"></div>
 <div id="notif"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/supabase.js?v=1790380018"></script>
-  <script src="js/constants.js?v=1790380018"></script>
-  <script src="js/state.js?v=1790380018"></script>
-  <script src="js/project-sync.js?v=1790380018"></script>
-  <script src="js/storage.js?v=1790380018"></script>
-  <script src="js/undo.js?v=1790380018"></script>
-  <script src="js/pages/home.js?v=1790380018"></script>
-  <script src="js/folders.js?v=1790380018"></script>
-  <script src="js/canvas/routing.js?v=1790380018"></script>
-  <script src="js/canvas/draw.js?v=1790380018"></script>
-  <script src="js/canvas/events.js?v=1790380018"></script>
-  <script src="js/splice.js?v=1790380018"></script>
-  <script src="js/panels.js?v=1790380018"></script>
-  <script src="js/pages/connector.js?v=1790380018"></script>
-  <script src="js/pages/add-system.js?v=1790380018"></script>
-  <script src="js/pages/harness.js?v=1790380018"></script>
-  <script src="js/export.js?v=1790380018"></script>
+  <script src="js/supabase.js?v=1790380021"></script>
+  <script src="js/constants.js?v=1790380021"></script>
+  <script src="js/state.js?v=1790380021"></script>
+  <script src="js/project-sync.js?v=1790380021"></script>
+  <script src="js/storage.js?v=1790380021"></script>
+  <script src="js/undo.js?v=1790380021"></script>
+  <script src="js/pages/home.js?v=1790380021"></script>
+  <script src="js/folders.js?v=1790380021"></script>
+  <script src="js/canvas/routing.js?v=1790380021"></script>
+  <script src="js/canvas/draw.js?v=1790380021"></script>
+  <script src="js/canvas/events.js?v=1790380021"></script>
+  <script src="js/splice.js?v=1790380021"></script>
+  <script src="js/panels.js?v=1790380021"></script>
+  <script src="js/pages/connector.js?v=1790380021"></script>
+  <script src="js/pages/add-system.js?v=1790380021"></script>
+  <script src="js/pages/boards.js?v=1790380021"></script>
+  <script src="js/pages/harness.js?v=1790380021"></script>
+  <script src="js/export.js?v=1790380021"></script>
 </body>
 </html>
