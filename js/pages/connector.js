@@ -54,14 +54,31 @@ function renderConnSVG(conn){
     const ns='http://www.w3.org/2000/svg';
     // Size SVG to fit the connector — DSUB connectors need extra width
     const sh=layout.shape;
-    const svgW = (sh==='dsub_h'&&layout.W>=380)?layout.W+40
+    const svgW0 = (sh==='dsub_h'&&layout.W>=380)?layout.W+40
                : (sh==='dsub_h'&&layout.W>=180)?layout.W+40
                : 240;
-    const svgH = (sh==='dsub_h'&&layout.W>=380)?layout.H+80
-               : (sh==='dsub_h'&&layout.W>=180)?layout.H+60
-               : 240;
-    const size=svgW; const cx=svgW/2, cy=svgH/2;
+    // Grid connectors (Molex/JST/Custom) grow with their column/row count so
+    // nothing is cut off; the wrapper below scrolls when it gets too big.
+    let gridW=0,gridH=0;
+    if(sh==='rect_grid'||sh==='rect'){
+      const perRow=conn.cols||5;
+      const rws=conn.rows||Math.ceil(conn.pins/perRow);
+      gridW=Math.min(conn.pins,perRow)*22+10+50;
+      gridH=rws*22+10;
+    }
+    const svgW=Math.max(svgW0,gridW);
+    // Vertical size = connector body + the same 30px margin above and below
+    // for EVERY connector type (the DSUB-15 layout is the reference), so the
+    // gap to the gender dropdown and to "Connect to existing connector" is
+    // identical no matter which connector is selected.
+    let bodyH;
+    if(sh==='amphenol')bodyH=2*((layout.R||56)+12);
+    else if(sh==='rect_grid'||sh==='rect')bodyH=gridH;
+    else bodyH=layout.H||44;
+    const svgH=bodyH+60;
+    const cx=svgW/2, cy=svgH/2;
     const svg=document.createElementNS(ns,'svg');
+    svg.style.flexShrink='0';
     svg.setAttribute('width',svgW);svg.setAttribute('height',svgH);
     svg.setAttribute('viewBox',`0 0 ${svgW} ${svgH}`);
 
@@ -182,7 +199,11 @@ function renderConnSVG(conn){
         svg.appendChild(el('text',{x:px,y:py+20,'font-size':9,'font-weight':'700',fill:`rgba(200,200,200,${alpha})`,'text-anchor':'middle','font-family':'sans-serif'},String(pin.id)));
       });
     }
-    return svg;
+    // Scrollable viewport: long connectors scroll instead of being cut off
+    const wrap=document.createElement('div');
+    wrap.className='conn-scroll';
+    wrap.appendChild(svg);
+    return wrap;
   }
 
   const sys=sc?.systems.find(s=>s.id===conn.systemId);
@@ -264,8 +285,11 @@ function renderChList(conn){
   if(!conn.channels)conn.channels=[];
   while(conn.colors.length<n)conn.colors.push('red');
   while(conn.channels.length<n)conn.channels.push('');
-  conn.colors=Array.from({length:n},(_,i)=>conn.colors[i]||'red');
-  conn.channels=Array.from({length:n},(_,i)=>conn.channels[i]||'');
+  // Don't truncate: names beyond the current pin count are kept in the draft so
+  // they come back if the connector type / rows / columns grow again. Save
+  // trims to the final pin count.
+  conn.colors=Array.from({length:conn.colors.length},(_,i)=>conn.colors[i]||'red');
+  conn.channels=Array.from({length:conn.channels.length},(_,i)=>conn.channels[i]||'');
   conn.channels.slice(0,n).forEach((ch,i)=>{
     const row=document.createElement('div');row.className='ch-row';
     row.innerHTML=`<div class="pnum">${i+1}</div>
