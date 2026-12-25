@@ -74,6 +74,11 @@ function schBuildLayout(sc){
       e.other={x:o.x,y:o.y};
     });
   });
+  // Cable ends the user has dragged elsewhere keep that side / position
+  items.forEach(it=>it.ends.forEach((e,k)=>{
+    const ov=it.wire.sch&&it.wire.sch.ends&&it.wire.sch.ends[k];
+    if(!e.junction&&ov&&ov.edge){e.edge=ov.edge;e.ov=ov;}
+  }));
   // Group cables per box side; order them along the side by where they go
   const groups=new Map();
   items.forEach(it=>it.ends.forEach((e,k)=>{
@@ -86,7 +91,7 @@ function schBuildLayout(sc){
   groups.forEach((list,key)=>{
     const [sid,edge]=key.split('|');
     const vert=(edge==='left'||edge==='right');
-    list.sort((p,q)=>vert?(p.e.other.y-q.e.other.y):(p.e.other.x-q.e.other.x));
+    schOrderGroups(list,edge,vert,center(list[0].e.sys),size(list[0].e.sys));
     let total=0;
     list.forEach((g,gi)=>{total+=(g.it.nets.length-1)*SCH.LANE+(gi?SCH.GROUP:0);});
     list.total=total;
@@ -122,6 +127,23 @@ function schBuildLayout(sc){
   };
   items.forEach(it=>{
     const n=it.nets.length,mid=Math.floor((n-1)/2),m=(it.wire.sch&&it.wire.sch.m)||0;
+    // Where the bundle turns by default: in the gap between the two boxes,
+    // but never through a third box
+    let baseOv=null;
+    if(!it.ends[0].junction&&!it.ends[1].junction){
+      const A0=lanePt(it.ends[0],mid),B0=lanePt(it.ends[1],mid);
+      const hA=A0.dx!==0;
+      if(hA===(B0.dx!==0)){
+        const T=p=>({x:p.y,y:p.x,dx:p.dy,dy:p.dx});
+        const a=hA?A0:T(A0),b=hA?B0:T(B0);
+        const facing=(a.dx===1&&b.dx===-1&&b.x-a.x>SCH.STUB/2)||(a.dx===-1&&b.dx===1&&a.x-b.x>SCH.STUB/2);
+        if(facing){
+          const obs=boxes.filter(bx=>bx.sys!==it.ends[0].sys&&bx.sys!==it.ends[1].sys)
+            .map(bx=>hA?{x:bx.x,y:bx.y,w:bx.w,h:bx.h}:{x:bx.y,y:bx.x,w:bx.h,h:bx.w});
+          baseOv=schPickMid(a,b,obs,(a.x+b.x)/2,Math.min(a.x,b.x)+6,Math.max(a.x,b.x)-6,((n-1)/2)*SCH.LANE+1,((n-1)/2)*SCH.SEP+1);
+        }
+      }
+    }
     it.lines=it.nets.map((net,i)=>{
       const info={};
       const [eA,eB]=it.ends;
@@ -135,7 +157,7 @@ function schBuildLayout(sc){
         A=eA.junction?{x:jE.x,y:jE.y}:P;B=eA.junction?P:{x:jE.x,y:jE.y};
       } else {
         A=lanePt(eA,i);B=lanePt(eB,i);
-        pts=schRoute(A,B,i,n,m,i===mid?info:null);
+        pts=schRoute(A,B,i,n,m,i===mid?info:null,baseOv);
         if(info.orient)it.mid=info;
       }
       return{net,pts,A,B,eA,eB};
@@ -144,14 +166,59 @@ function schBuildLayout(sc){
   return{boxes,boxOf,items};
 }
 
+// Order the cables along one side of a box so they don't cross each other:
+// cables coming from the near side of the box sit on the outside of the
+// stack, cables from further away sit closer to the middle ("staircase").
+// Cables the user dragged are placed where they were dropped.
+function schOrderGroups(list,edge,vert,c,z){
+  const edgeCoord=vert?(edge==='right'?c.x+z.w/2:c.x-z.w/2):(edge==='bottom'?c.y+z.h/2:c.y-z.h/2);
+  const side=g=>(vert?g.e.other.y<c.y:g.e.other.x<c.x)?0:1;
+  const dist=g=>vert?Math.abs(g.e.other.x-edgeCoord):Math.abs(g.e.other.y-edgeCoord);
+  const along=g=>vert?g.e.other.y:g.e.other.x;
+  const nat=list.filter(g=>!g.e.ov),man=list.filter(g=>g.e.ov);
+  nat.sort((p,q)=>(side(p)-side(q))||(side(p)===0?dist(p)-dist(q):dist(q)-dist(p))||(along(p)-along(q)));
+  if(man.length){
+    // where would each natural group sit if laid out alone? merge by that
+    let total=0;nat.forEach((g,gi)=>{total+=(g.it.nets.length-1)*SCH.LANE+(gi?SCH.GROUP:0);});
+    const start=(vert?c.y-z.h/2:c.x-z.w/2)+((vert?z.h:z.w)-total)/2;
+    let pos=0;
+    nat.forEach(g=>{g.key=start+pos+((g.it.nets.length-1)*SCH.LANE)/2;pos+=(g.it.nets.length-1)*SCH.LANE+SCH.GROUP;});
+    man.forEach(g=>{g.key=g.e.ov.pos;});
+    list.length=0;
+    nat.concat(man).sort((p,q)=>p.key-q.key).forEach(g=>list.push(g));
+  } else {
+    list.length=0;nat.forEach(g=>list.push(g));
+  }
+}
+
+// Pick where a bundle turns so that none of its three runs
+// (out of A, across, into B) touches a box in `obs`. Works in a frame where
+// both cable ends exit horizontally. Falls back to `pref` if nothing is clear.
+function schPickMid(A,B,obs,pref,lo,hi,hy,hx){
+  const M=6;
+  const rects=obs.map(r=>({x1:r.x-M,x2:r.x+r.w+M,y1:r.y-M,y2:r.y+r.h+M}));
+  const hit=(x1,x2,y1,y2)=>rects.some(r=>x1<r.x2&&x2>r.x1&&y1<r.y2&&y2>r.y1);
+  const ya=Math.min(A.y,B.y),yb=Math.max(A.y,B.y);
+  const ok=x=>!hit(Math.min(A.x,x),Math.max(A.x,x),A.y-hy,A.y+hy)
+           &&!hit(Math.min(B.x,x),Math.max(B.x,x),B.y-hy,B.y+hy)
+           &&!hit(x-hx,x+hx,ya,yb);
+  if(pref>=lo&&pref<=hi&&ok(pref))return pref;
+  const cand=[lo,hi,(lo+hi)/2];
+  rects.forEach(r=>{cand.push(r.x1-1-hx,r.x2+1+hx);});
+  const valid=cand.filter(x=>x>=lo&&x<=hi&&ok(x));
+  if(!valid.length)return pref;
+  valid.sort((p,q)=>Math.abs(p-pref)-Math.abs(q-pref));
+  return valid[0];
+}
+
 // ── orthogonal routing ──
-function schRoute(A,B,i,n,m,info){
+function schRoute(A,B,i,n,m,info,baseOv){
   const S=SCH.STUB,SEP=SCH.SEP;
   const hA=A.dx!==0,hB=B.dx!==0;
-  if(hA&&hB)return schRouteHH(A,B,i,n,m,info,false);
+  if(hA&&hB)return schRouteHH(A,B,i,n,m,info,false,baseOv);
   if(!hA&&!hB){
     const T=p=>({x:p.y,y:p.x,dx:p.dy,dy:p.dx});
-    const pts=schRouteHH(T(A),T(B),i,n,m,info,true);
+    const pts=schRouteHH(T(A),T(B),i,n,m,info,true,baseOv);
     return pts.map(p=>[p[1],p[0]]);
   }
   // one horizontal exit, one vertical exit: a single elbow when it fits
@@ -162,7 +229,7 @@ function schRoute(A,B,i,n,m,info){
   };
   return hA?L(A,B):L(B,A).reverse();
 }
-function schRouteHH(A,B,i,n,m,info,swap){
+function schRouteHH(A,B,i,n,m,info,swap,baseOv){
   const S=SCH.STUB,SEP=SCH.SEP;
   const dir=(B.y-A.y)>=0?1:-1,sgnX=(B.x-A.x)>=0?1:-1;
   const rec=(orient,pos,base,lo,hi,cmin,cmax)=>{if(info){info.orient=swap?(orient==='v'?'h':'v'):orient;info.pos=pos;info.base=base;info.lo=lo;info.hi=hi;info.cmin=cmin;info.cmax=cmax;}};
@@ -172,7 +239,7 @@ function schRouteHH(A,B,i,n,m,info,swap){
     const lo=Math.min(A.x,B.x)+6,hi=Math.max(A.x,B.x)-6;
     const st=Math.min(SEP,(hi-lo)/(n+1));
     const half=((n-1)/2)*st;
-    const base=(A.x+B.x)/2;
+    const base=(baseOv!=null)?baseOv:(A.x+B.x)/2;
     const cmin=lo+half,cmax=hi-half;
     const c0=Math.min(cmax,Math.max(cmin,base+m));
     const xm=c0+(dir>0?-1:1)*sgnX*(i-(n-1)/2)*st;
@@ -333,12 +400,44 @@ function schHitMid(wx,wy){
   }
   return null;
 }
+// The short stub of a cable right next to its box: dragging it moves the cable
+// along (or round to another side of) that box
+function schHitEnd(wx,wy){
+  if(!schLay)return null;
+  const tol=5;
+  for(const it of schLay.items){
+    for(let k=0;k<2;k++){
+      const e=it.ends[k];
+      if(e.junction||!e.box)continue;
+      const b=e.box,ext=(it.nets.length-1)*SCH.LANE,a0=e.lane0-tol,a1=e.lane0+ext+tol,R=SCH.STUB;
+      let hit=false;
+      if(e.edge==='right')hit=wx>=b.x+b.w-1&&wx<=b.x+b.w+R&&wy>=a0&&wy<=a1;
+      else if(e.edge==='left')hit=wx<=b.x+1&&wx>=b.x-R&&wy>=a0&&wy<=a1;
+      else if(e.edge==='bottom')hit=wy>=b.y+b.h-1&&wy<=b.y+b.h+R&&wx>=a0&&wx<=a1;
+      else hit=wy<=b.y+1&&wy>=b.y-R&&wx>=a0&&wx<=a1;
+      if(hit)return{it,k};
+    }
+  }
+  return null;
+}
+function schSetEnd(wire,k,edge,pos){
+  const sch=wire.sch||{};
+  const ends=sch.ends?sch.ends.slice():[null,null];
+  ends[k]=edge?{edge,pos}:null;
+  wire.sch={...sch,ends};
+}
 function schOnMD(e){
   hideCtx();
   const r=cv.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top,w=s2w(sx,sy);
   if(e.button===1||(e.button===0&&e.altKey)){panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing';return;}
   if(e.button!==0)return;
+  const endHit=schHitEnd(w.x,w.y);
+  if(endHit){
+    if(!ST.isLoggedIn){reqAuth(()=>{});return;}
+    drag={on:true,target:endHit.it.wire,isSchEnd:true,k:endHit.k,sysId:endHit.it.ends[endHit.k].sys.id};
+    cv.style.cursor='grabbing';return;
+  }
   const mid=schHitMid(w.x,w.y);
   if(mid){
     if(!ST.isLoggedIn){reqAuth(()=>{});return;}
@@ -369,6 +468,17 @@ function schOnMM(e){
     drag.target.sch={...(drag.target.sch||{}),m:nm};
     redraw();return true;
   }
+  if(drag.on&&drag.isSchEnd){
+    const b=schLay&&schLay.boxOf.get(drag.sysId);
+    if(b){
+      const dx=w.x-(b.x+b.w/2),dy=w.y-(b.y+b.h/2);
+      const edge=(Math.abs(dx)/b.w>=Math.abs(dy)/b.h)?(dx>=0?'right':'left'):(dy>=0?'bottom':'top');
+      const pos=(edge==='left'||edge==='right')?w.y:w.x;
+      schSetEnd(drag.target,drag.k,edge,pos);
+      redraw();
+    }
+    return true;
+  }
   if(drag.on&&drag.isSchSys){
     const sys=drag.target;
     const nx=w.x-drag.ox,ny=w.y-drag.oy;
@@ -389,6 +499,7 @@ function schOnMM(e){
   }
   if(drag.on)return true;
   // hover cursor
+  if(schHitEnd(w.x,w.y)){cv.style.cursor='grab';return true;}
   const mid=schHitMid(w.x,w.y);
   cv.style.cursor=mid?(mid.mid.orient==='v'?'ew-resize':'ns-resize'):'default';
   return true;
@@ -396,6 +507,8 @@ function schOnMM(e){
 function schOnDbl(e){
   const r=cv.getBoundingClientRect();
   const w=s2w(e.clientX-r.left,e.clientY-r.top);
+  const endHit=schHitEnd(w.x,w.y);
+  if(endHit){reqAuth(()=>{schSetEnd(endHit.it.wire,endHit.k,null);save();redraw();});return;} // back to automatic
   const mid=schHitMid(w.x,w.y);
   if(mid){reqAuth(()=>{mid.wire.sch={...(mid.wire.sch||{}),m:0};save();redraw();});return;} // reset the bend
   const b=schHitBox(w.x,w.y);
