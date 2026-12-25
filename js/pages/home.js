@@ -244,7 +244,7 @@ function fitView(){
   if(!sc||!sc.systems.length){cam={x:80,y:80,scale:1};updateZL();if(hint)hint.style.display='flex';redraw();return;}
   if(hint)hint.style.display='none';
   let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
-  sc.systems.forEach(s=>{minX=Math.min(minX,s.x);minY=Math.min(minY,s.y);maxX=Math.max(maxX,s.x+s.w);maxY=Math.max(maxY,s.y+s.h);});
+  viewBoxes(sc).forEach(s=>{minX=Math.min(minX,s.x);minY=Math.min(minY,s.y);maxX=Math.max(maxX,s.x+s.w);maxY=Math.max(maxY,s.y+s.h);});
   const pad=80,cw=cv?cv.clientWidth:600,ch=cv?cv.clientHeight:400;
   const sx=(cw-pad*2)/Math.max(maxX-minX,1),sy=(ch-pad*2)/Math.max(maxY-minY,1);
   cam.scale=Math.min(sx,sy,1.4);

@@ -12,6 +12,8 @@ function redraw(){
   ctx.restore();
 
   const sc=scope();if(!sc)return;
+  updateViewBtn();
+  if(viewMode==='schematic'){drawSchematic(sc);return;}
   // Size each box to its connectors (grow or shrink, never below default),
   // nudging any neighbours out of the way
   const grownSys=autoSizeSystems(sc);

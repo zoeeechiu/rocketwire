@@ -1,0 +1,435 @@
+// ═══════════════════════════════════════════════════════
+// SCHEMATIC VIEW
+// A second, independent picture of the same project:
+//  • sharp-cornered system boxes, no connector dots
+//  • ONE line per net per cable (ten GND pins = one GND line)
+//  • every line leaves the box at 90° and turns only at right angles
+//  • all nets of one cable run side by side as a tight bundle
+//  • boxes grow so every net gets its own lane
+// Positions / bends live in sys.sch and wire.sch, so nothing done here
+// changes the Harness View (and vice-versa).
+// ═══════════════════════════════════════════════════════
+const SCH={LANE:10,GROUP:24,MARGIN:14,STUB:24,SEP:6,MINH:60};
+const schSizes=new Map();   // system id -> {w,h} from the last layout
+let schLay=null;            // last layout (used for hit testing)
+
+function schMinSize(s){return{w:Math.max(140,(s.name||'').length*8+20),h:SCH.MINH};}
+function schInit(sc){
+  (sc.systems||[]).forEach(s=>{if(!s.sch)s.sch={cx:s.x+s.w/2,cy:s.y+s.h/2};});
+}
+
+// Unique named nets carried by one cable (one entry per net name)
+function schNets(wire,cA,cB){
+  const seen=new Map();
+  const isJ=c=>c.isSplice&&!c.systemId;
+  [cA,cB].forEach(c=>{
+    if(isJ(c))return;
+    const filt=(wire.usedChannelIndices&&wire.spliceConnId)?new Set(wire.usedChannelIndices):null;
+    (c.channels||[]).slice(0,c.pins).forEach((n,i)=>{
+      if(!n||(filt&&!filt.has(i)))return;
+      if(!seen.has(n))seen.set(n,(c.colors&&c.colors[i])||'red');
+    });
+  });
+  const nets=[...seen].map(([name,color])=>({name,color}));
+  return nets.length?nets:[{name:'',color:'gray'}];
+}
+
+function schBuildLayout(sc){
+  schInit(sc);
+  const center=s=>({x:s.sch.cx,y:s.sch.cy});
+  const size=s=>schSizes.get(s.id)||schMinSize(s);
+  const endOf=c=>{
+    if(!c)return null;
+    if(c.isSplice&&!c.systemId)return{junction:true,x:c.x||0,y:c.y||0,conn:c};
+    const sys=sc.systems.find(s=>s.id===c.systemId);
+    return sys?{sys,conn:c}:null;
+  };
+  const items=[];
+  (sc.wires||[]).forEach(w=>{
+    const cA=sc.connectors.find(c=>c.id===w.fromConn),cB=sc.connectors.find(c=>c.id===w.toConn);
+    const eA=endOf(cA),eB=endOf(cB);
+    if(!eA||!eB)return;
+    if(eA.sys&&eB.sys&&eA.sys===eB.sys)return;
+    items.push({wire:w,nets:schNets(w,cA,cB),ends:[eA,eB]});
+  });
+  // Which side of its box each cable leaves from: always the two FACING sides
+  // (closest edges) of the two boxes, so a cable never has to cross a box.
+  const rectOf=s=>{const c=center(s),z=size(s);return{x1:c.x-z.w/2,x2:c.x+z.w/2,y1:c.y-z.h/2,y2:c.y+z.h/2,cx:c.x,cy:c.y};};
+  items.forEach(it=>{
+    const [eA,eB]=it.ends;
+    if(eA.sys&&eB.sys){
+      const a=rectOf(eA.sys),b=rectOf(eB.sys);
+      const gapX=Math.max(b.x1-a.x2,a.x1-b.x2),gapY=Math.max(b.y1-a.y2,a.y1-b.y2);
+      if(gapX>=gapY){eA.edge=b.cx>=a.cx?'right':'left';eB.edge=b.cx>=a.cx?'left':'right';}
+      else{eA.edge=b.cy>=a.cy?'bottom':'top';eB.edge=b.cy>=a.cy?'top':'bottom';}
+      eA.other={x:b.cx,y:b.cy};eB.other={x:a.cx,y:a.cy};
+      return;
+    }
+    // cable to a splice junction: leave on the side that faces it
+    it.ends.forEach((e,k)=>{
+      if(e.junction)return;
+      const o=it.ends[1-k],c=center(e.sys),sz=size(e.sys);
+      const dx=o.x-c.x,dy=o.y-c.y;
+      e.edge=(Math.abs(dx)/sz.w>=Math.abs(dy)/sz.h)?(dx>=0?'right':'left'):(dy>=0?'bottom':'top');
+      e.other={x:o.x,y:o.y};
+    });
+  });
+  // Group cables per box side; order them along the side by where they go
+  const groups=new Map();
+  items.forEach(it=>it.ends.forEach((e,k)=>{
+    if(e.junction)return;
+    const key=e.sys.id+'|'+e.edge;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push({it,e});
+  }));
+  const need=new Map();
+  groups.forEach((list,key)=>{
+    const [sid,edge]=key.split('|');
+    const vert=(edge==='left'||edge==='right');
+    list.sort((p,q)=>vert?(p.e.other.y-q.e.other.y):(p.e.other.x-q.e.other.x));
+    let total=0;
+    list.forEach((g,gi)=>{total+=(g.it.nets.length-1)*SCH.LANE+(gi?SCH.GROUP:0);});
+    list.total=total;
+    if(!need.has(sid))need.set(sid,{left:0,right:0,top:0,bottom:0});
+    need.get(sid)[edge]=total+2*SCH.MARGIN;
+  });
+  // Box rectangles (centre stays put; size follows the number of lanes)
+  const boxes=sc.systems.map(s=>{
+    const m=schMinSize(s),n=need.get(s.id)||{left:0,right:0,top:0,bottom:0};
+    const w=Math.max(m.w,n.top,n.bottom),h=Math.max(m.h,n.left,n.right);
+    schSizes.set(s.id,{w,h});
+    return{id:s.id,sys:s,x:s.sch.cx-w/2,y:s.sch.cy-h/2,w,h};
+  });
+  const boxOf=new Map(boxes.map(b=>[b.id,b]));
+  // Lane positions along each side
+  groups.forEach((list,key)=>{
+    const [sid,edge]=key.split('|');
+    const b=boxOf.get(sid),vert=(edge==='left'||edge==='right');
+    const len=vert?b.h:b.w;
+    let pos=(len-list.total)/2;
+    list.forEach(g=>{
+      g.e.lane0=(vert?b.y:b.x)+pos;
+      g.e.box=b;
+      pos+=(g.it.nets.length-1)*SCH.LANE+SCH.GROUP;
+    });
+  });
+  const lanePt=(e,i)=>{
+    const b=e.box,a=e.lane0+i*SCH.LANE;
+    if(e.edge==='right') return{x:b.x+b.w,y:a,dx:1,dy:0};
+    if(e.edge==='left')  return{x:b.x,    y:a,dx:-1,dy:0};
+    if(e.edge==='bottom')return{x:a,y:b.y+b.h,dx:0,dy:1};
+    return                 {x:a,y:b.y,dx:0,dy:-1};
+  };
+  items.forEach(it=>{
+    const n=it.nets.length,mid=Math.floor((n-1)/2),m=(it.wire.sch&&it.wire.sch.m)||0;
+    it.lines=it.nets.map((net,i)=>{
+      const info={};
+      const [eA,eB]=it.ends;
+      let pts,A,B;
+      if(eA.junction&&eB.junction)return null;
+      if(eA.junction||eB.junction){
+        const jE=eA.junction?eA:eB,rE=eA.junction?eB:eA;
+        const P=lanePt(rE,i);
+        pts=P.dx!==0?[[P.x,P.y],[jE.x,P.y],[jE.x,jE.y]]:[[P.x,P.y],[P.x,jE.y],[jE.x,jE.y]];
+        if(eA.junction)pts.reverse();
+        A=eA.junction?{x:jE.x,y:jE.y}:P;B=eA.junction?P:{x:jE.x,y:jE.y};
+      } else {
+        A=lanePt(eA,i);B=lanePt(eB,i);
+        pts=schRoute(A,B,i,n,m,i===mid?info:null);
+        if(info.orient)it.mid=info;
+      }
+      return{net,pts,A,B,eA,eB};
+    }).filter(Boolean);
+  });
+  return{boxes,boxOf,items};
+}
+
+// ── orthogonal routing ──
+function schRoute(A,B,i,n,m,info){
+  const S=SCH.STUB,SEP=SCH.SEP;
+  const hA=A.dx!==0,hB=B.dx!==0;
+  if(hA&&hB)return schRouteHH(A,B,i,n,m,info,false);
+  if(!hA&&!hB){
+    const T=p=>({x:p.y,y:p.x,dx:p.dy,dy:p.dx});
+    const pts=schRouteHH(T(A),T(B),i,n,m,info,true);
+    return pts.map(p=>[p[1],p[0]]);
+  }
+  // one horizontal exit, one vertical exit: a single elbow when it fits
+  const L=(H,V)=>{
+    if((V.x-H.x)*H.dx>S/2&&(H.y-V.y)*V.dy>S/2)return[[H.x,H.y],[V.x,H.y],[V.x,V.y]];
+    const hx=H.x+H.dx*S,vy=V.y+V.dy*S;
+    return[[H.x,H.y],[hx,H.y],[hx,vy],[V.x,vy],[V.x,V.y]];
+  };
+  return hA?L(A,B):L(B,A).reverse();
+}
+function schRouteHH(A,B,i,n,m,info,swap){
+  const S=SCH.STUB,SEP=SCH.SEP;
+  const dir=(B.y-A.y)>=0?1:-1,sgnX=(B.x-A.x)>=0?1:-1;
+  const rec=(orient,pos,base,lo,hi,cmin,cmax)=>{if(info){info.orient=swap?(orient==='v'?'h':'v'):orient;info.pos=pos;info.base=base;info.lo=lo;info.hi=hi;info.cmin=cmin;info.cmax=cmax;}};
+  const facing=(A.dx===1&&B.dx===-1&&B.x-A.x>S/2)||(A.dx===-1&&B.dx===1&&A.x-B.x>S/2);
+  if(facing){
+    // The vertical run always stays in the gap between the two boxes
+    const lo=Math.min(A.x,B.x)+6,hi=Math.max(A.x,B.x)-6;
+    const st=Math.min(SEP,(hi-lo)/(n+1));
+    const half=((n-1)/2)*st;
+    const base=(A.x+B.x)/2;
+    const cmin=lo+half,cmax=hi-half;
+    const c0=Math.min(cmax,Math.max(cmin,base+m));
+    const xm=c0+(dir>0?-1:1)*sgnX*(i-(n-1)/2)*st;
+    rec('v',c0,base,Math.min(A.y,B.y),Math.max(A.y,B.y),cmin,cmax);
+    return[[A.x,A.y],[xm,A.y],[xm,B.y],[B.x,B.y]];
+  }
+  if(A.dx===B.dx){
+    const ext=A.dx>0?Math.max(A.x,B.x):Math.min(A.x,B.x);
+    const stag=(dir>0?(n-1-i):i)*SEP;
+    const base=ext+A.dx*(S+stag),xo=base+m;
+    rec('v',xo,base,Math.min(A.y,B.y),Math.max(A.y,B.y));
+    return[[A.x,A.y],[xo,A.y],[xo,B.y],[B.x,B.y]];
+  }
+  // opposite sides but the boxes are the wrong way round: go round via a middle row
+  const xa=A.x+A.dx*(S+i*SEP),xb=B.x+B.dx*(S+i*SEP);
+  const base=(A.y+B.y)/2+(i-(n-1)/2)*SEP,ym=base+m;
+  rec('h',ym,base,Math.min(xa,xb),Math.max(xa,xb));
+  return[[A.x,A.y],[xa,A.y],[xa,ym],[xb,ym],[xb,B.y],[B.x,B.y]];
+}
+
+// ── drawing ──
+function schLineColor(name){return name==='none'?'#9aa3ad':(WHX[name]||'#9aa3ad');}
+function drawSchematic(sc){
+  schLay=schBuildLayout(sc);
+  // keep boxes from sitting on each other (labels + wires need room)
+  if(schSettle(schLay)){schLay=schBuildLayout(sc);save();}
+  const L=schLay,k=cam.scale;
+  const poly=(pts)=>{ctx.beginPath();pts.forEach((p,j)=>{const s=w2s(p[0],p[1]);j?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y);});ctx.stroke();};
+  // systems
+  L.boxes.forEach(b=>{
+    const sp=w2s(b.x,b.y);
+    ctx.save();
+    ctx.fillStyle=/board/i.test(b.sys.name||'')?'#e3f4e1':'#fff';
+    ctx.fillRect(sp.x,sp.y,b.w*k,b.h*k);
+    ctx.strokeStyle='#334155';ctx.lineWidth=1.5*k;ctx.strokeRect(sp.x,sp.y,b.w*k,b.h*k);
+    ctx.fillStyle='#1a1a2e';ctx.font=`500 ${13*k}px -apple-system,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(b.sys.name,sp.x+b.w*k/2,sp.y+b.h*k/2);
+    ctx.restore();
+  });
+  // wires
+  L.items.forEach(it=>it.lines.forEach(ln=>{
+    ctx.save();
+    ctx.lineJoin='miter';ctx.lineCap='butt';
+    ctx.strokeStyle='rgba(51,65,85,.55)';ctx.lineWidth=2.3*k;poly(ln.pts);       // casing so pale colours stay visible
+    ctx.strokeStyle=schLineColor(ln.net.color);ctx.lineWidth=1.3*k;poly(ln.pts);
+    const st=WSTRIPE[ln.net.color];
+    if(st){ctx.strokeStyle=st;ctx.setLineDash([5*k,5*k]);poly(ln.pts);ctx.setLineDash([]);}
+    ctx.restore();
+  }));
+  // Net names: decided per cable, never half on one end and half on the other.
+  // Both ends if every name fits at both; otherwise the one end where they fit.
+  L.items.forEach(it=>{
+    const named=it.lines.filter(l=>l.net.name);
+    if(!named.length)return;
+    ctx.save();ctx.font=`600 ${8.5*k}px -apple-system,sans-serif`;
+    const maxW=Math.max(...named.map(l=>ctx.measureText(l.net.name).width))+12*k;
+    ctx.restore();
+    const lead=pts=>{ // straight run from the start of the line, in screen px
+      let len=0,dx0=null,dy0=null;
+      for(let j=1;j<pts.length;j++){
+        const dx=Math.sign(pts[j][0]-pts[j-1][0]),dy=Math.sign(pts[j][1]-pts[j-1][1]);
+        if(dx===0&&dy===0)continue;
+        if(dx0===null){dx0=dx;dy0=dy;}
+        if(dx!==dx0||dy!==dy0)break;
+        len+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+      }
+      return len*k;
+    };
+    const hasA=named.every(l=>l.A&&l.A.dx!==undefined),hasB=named.every(l=>l.B&&l.B.dx!==undefined);
+    const leadA=hasA?Math.min(...named.map(l=>lead(l.pts))):-1;
+    const leadB=hasB?Math.min(...named.map(l=>lead(l.pts.slice().reverse()))):-1;
+    // On a straight run both ends share the same stretch of wire, so both
+    // sets of names only fit when it is at least two names long
+    const total=Math.min(...named.map(l=>{let t=0;for(let j=1;j<l.pts.length;j++)t+=Math.hypot(l.pts[j][0]-l.pts[j-1][0],l.pts[j][1]-l.pts[j-1][1]);return t;}))*k;
+    const straight=leadA>=0&&Math.abs(leadA-total)<1;
+    const fitA=leadA>=maxW,fitB=leadB>=maxW;
+    let showA=fitA,showB=fitB;
+    if(straight&&fitA&&fitB&&total<2*maxW){showB=false;} // too close: one side only
+    if(!showA&&!showB){ if(leadA>=leadB)showA=hasA;else showB=hasB; } // too tight: still just one side
+    named.forEach(l=>{
+      if(showA)schLabel(l.pts,l.net.name,l.A,k);
+      if(showB)schLabel(l.pts.slice().reverse(),l.net.name,l.B,k);
+    });
+  });
+  // splice junctions
+  const drawn=new Set();
+  L.items.forEach(it=>it.ends.forEach(e=>{
+    if(!e.junction||drawn.has(e.conn.id))return;drawn.add(e.conn.id);
+    const s=w2s(e.x,e.y);ctx.fillStyle='#334155';ctx.fillRect(s.x-4*k,s.y-4*k,8*k,8*k);
+  }));
+}
+// Draw a net name just outside a box, along the first segment of the line
+function schLabel(pts,text,P,k){
+  if(!P||P.dx===undefined||(P.dx===0&&P.dy===0))return;
+  const a=pts[0];
+  ctx.save();
+  ctx.font=`600 ${8.5*k}px -apple-system,sans-serif`;
+  ctx.fillStyle='#334155';ctx.textBaseline='alphabetic'; // letters sit on the wire
+  const s=w2s(a[0],a[1]);
+  if(P.dx!==0){
+    ctx.textAlign=P.dx>0?'left':'right';
+    ctx.fillText(text,s.x+P.dx*5*k,s.y-1.1*k);
+  } else {
+    ctx.translate(s.x,s.y+P.dy*5*k);
+    ctx.rotate(P.dy>0?Math.PI/2:-Math.PI/2);
+    ctx.textAlign='left';
+    ctx.fillText(text,0,-1.1*k);
+  }
+  ctx.restore();
+}
+
+// ── collisions between schematic boxes ──
+function schProxies(L){return L.boxes.map(b=>({id:b.id,x:b.x,y:b.y,w:b.w,h:b.h,sys:b.sys}));}
+function schWriteBack(list){
+  let changed=false;
+  list.forEach(p=>{
+    const cx=p.x+p.w/2,cy=p.y+p.h/2;
+    if(Math.abs(cx-p.sys.sch.cx)>0.001||Math.abs(cy-p.sys.sch.cy)>0.001){p.sys.sch.cx=cx;p.sys.sch.cy=cy;changed=true;}
+  });
+  return changed;
+}
+function schSettle(L){
+  const list=schProxies(L);
+  list.forEach(p=>pushBoxes(p,0,0,list));
+  return schWriteBack(list);
+}
+
+// bounds for fitView
+function viewBoxes(sc){
+  if(viewMode==='schematic'){
+    const L=schBuildLayout(sc);
+    return L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
+  }
+  return sc.systems;
+}
+
+// ── interaction ──
+function schHitBox(wx,wy){
+  if(!schLay)return null;
+  for(let j=schLay.boxes.length-1;j>=0;j--){
+    const b=schLay.boxes[j];
+    if(wx>=b.x&&wx<=b.x+b.w&&wy>=b.y&&wy<=b.y+b.h)return b;
+  }
+  return null;
+}
+function schHitMid(wx,wy){
+  if(!schLay)return null;
+  const tol=7/cam.scale;
+  for(const it of schLay.items){
+    const m=it.mid;if(!m)continue;
+    const n=it.nets.length,half=((n-1)/2)*SCH.LANE+tol;
+    if(m.orient==='v'){
+      if(Math.abs(wx-m.pos)<=tol+(n-1)*SCH.SEP&&wy>=m.lo-tol&&wy<=m.hi+tol)return it;
+    } else {
+      if(Math.abs(wy-m.pos)<=tol+(n-1)*SCH.SEP&&wx>=m.lo-tol&&wx<=m.hi+tol)return it;
+    }
+  }
+  return null;
+}
+function schOnMD(e){
+  hideCtx();
+  const r=cv.getBoundingClientRect();
+  const sx=e.clientX-r.left,sy=e.clientY-r.top,w=s2w(sx,sy);
+  if(e.button===1||(e.button===0&&e.altKey)){panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing';return;}
+  if(e.button!==0)return;
+  const mid=schHitMid(w.x,w.y);
+  if(mid){
+    if(!ST.isLoggedIn){reqAuth(()=>{});return;}
+    const o=mid.mid.orient;
+    drag={on:true,target:mid.wire,isSchWire:true,orient:o,startM:(mid.wire.sch&&mid.wire.sch.m)||0,start:o==='v'?w.x:w.y,mid:mid.mid};
+    cv.style.cursor='grabbing';return;
+  }
+  const b=schHitBox(w.x,w.y);
+  if(b){
+    if(!ST.isLoggedIn){reqAuth(()=>{});return;}
+    drag={on:true,target:b.sys,isSchSys:true,ox:w.x-b.sys.sch.cx,oy:w.y-b.sys.sch.cy};
+    cv.style.cursor='grabbing';return;
+  }
+  panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing';
+}
+// returns true when it handled the move
+function schOnMM(e){
+  const r=cv.getBoundingClientRect();
+  const sx=e.clientX-r.left,sy=e.clientY-r.top;
+  if(panSt.on){cam.x=panSt.cx+(sx-panSt.sx);cam.y=panSt.cy+(sy-panSt.sy);redraw();return true;}
+  const w=s2w(sx,sy);
+  if(drag.on&&drag.isSchWire){
+    const cur=drag.orient==='v'?w.x:w.y;
+    // keep the bundle inside the gap between the two boxes
+    let nm=drag.startM+(cur-drag.start);
+    const md=drag.mid;
+    if(md&&md.cmin!==undefined)nm=Math.min(md.cmax-md.base,Math.max(md.cmin-md.base,nm));
+    drag.target.sch={...(drag.target.sch||{}),m:nm};
+    redraw();return true;
+  }
+  if(drag.on&&drag.isSchSys){
+    const sys=drag.target;
+    const nx=w.x-drag.ox,ny=w.y-drag.oy;
+    const sc=scope();
+    const ocx=sys.sch.cx,ocy=sys.sch.cy;
+    sys.sch.cx=nx;sys.sch.cy=ny;
+    schLay=schBuildLayout(sc);
+    // Clip into line: when this box's cable lanes are nearly level with the
+    // lanes on the box at the other end, snap so they meet dead straight
+    // (no tiny step in the wire)
+    const snap=schSnapDelta(sys);
+    if(snap.dx||snap.dy){sys.sch.cx+=snap.dx;sys.sch.cy+=snap.dy;schLay=schBuildLayout(sc);}
+    const mvx=sys.sch.cx-ocx,mvy=sys.sch.cy-ocy;
+    const list=schProxies(schLay);
+    const me=list.find(p=>p.sys===sys);
+    if(me){pushBoxes(me,mvx,mvy,list);schWriteBack(list.filter(p=>p!==me));}
+    redraw();return true;
+  }
+  if(drag.on)return true;
+  // hover cursor
+  const mid=schHitMid(w.x,w.y);
+  cv.style.cursor=mid?(mid.mid.orient==='v'?'ew-resize':'ns-resize'):'default';
+  return true;
+}
+function schOnDbl(e){
+  const r=cv.getBoundingClientRect();
+  const w=s2w(e.clientX-r.left,e.clientY-r.top);
+  const mid=schHitMid(w.x,w.y);
+  if(mid){reqAuth(()=>{mid.wire.sch={...(mid.wire.sch||{}),m:0};save();redraw();});return;} // reset the bend
+  const b=schHitBox(w.x,w.y);
+  if(b)enterSubsystem(b.sys);
+}
+
+// How far to shift `sys` so its lanes line up with those of the boxes it is
+// cabled to (only when already within SNAP units of lining up)
+const SCH_SNAP=14;
+function schSnapDelta(sys){
+  let bx=null,by=null;
+  schLay.items.forEach(it=>{
+    const [a,b]=it.ends;
+    if(!a.sys||!b.sys||(a.sys!==sys&&b.sys!==sys))return;
+    const me=a.sys===sys?a:b,ot=a.sys===sys?b:a;
+    if(me.lane0===undefined||ot.lane0===undefined)return;
+    const meVert=(me.edge==='left'||me.edge==='right'),otVert=(ot.edge==='left'||ot.edge==='right');
+    if(meVert!==otVert)return;
+    const d=ot.lane0-me.lane0;
+    if(Math.abs(d)>=SCH_SNAP)return;
+    if(meVert){if(by===null||Math.abs(d)<Math.abs(by))by=d;}
+    else{if(bx===null||Math.abs(d)<Math.abs(bx))bx=d;}
+  });
+  return{dx:bx||0,dy:by||0};
+}
+
+// ── Harness / Schematic toggle ──
+function updateViewBtn(){
+  const b=document.getElementById('view-toggle');
+  if(b)b.textContent=viewMode==='schematic'?'Harness View':'Schematic View';
+}
+function toggleView(){
+  viewMode=viewMode==='schematic'?'harness':'schematic';
+  hoverConnId=null;schLay=null;drag={on:false};panSt={on:false};
+  updateViewBtn();
+  fitView();
+}

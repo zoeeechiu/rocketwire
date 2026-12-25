@@ -33,22 +33,23 @@ function pushOne(a,b,mvx,mvy){
   if(axis==='x')b.x+=d;else b.y+=d;
   return {dx:axis==='x'?d:0,dy:axis==='y'?d:0};
 }
-function pushBoxes(movedSys,mvx=0,mvy=0){
+function pushBoxes(movedSys,mvx=0,mvy=0,list){
   const sc=scope();if(!sc)return;
+  const boxes=list||sc.systems; // schematic view passes its own box list
   // queue of boxes whose neighbours must be checked, with their motion
   let queue=[{box:movedSys,mx:mvx,my:mvy}];
   let guard=0;
   for(let round=0;round<6&&queue.length;round++){
     while(queue.length&&guard++<400){
       const {box:a,mx,my}=queue.shift();
-      sc.systems.forEach(b=>{
+      boxes.forEach(b=>{
         if(b.id===a.id||b.id===movedSys.id)return; // the dragged box never yields
         const r=pushOne(a,b,mx,my);
         if(r)queue.push({box:b,mx:r.dx,my:r.dy});
       });
     }
     // A pushed box may have been shoved back into the dragged box: go again
-    const stillHit=sc.systems.some(b=>{
+    const stillHit=boxes.some(b=>{
       if(b.id===movedSys.id)return false;
       const c=boxClearances(movedSys,b);
       return c.right>0&&c.left>0&&c.down>0&&c.up>0;
@@ -135,6 +136,7 @@ function reorderConnOnEdge(conn, sys, edge, w, sc){
 
 // ── CANVAS EVENTS ──
 function onMD(e){
+  if(viewMode==='schematic'){schOnMD(e);return;}
   hideCtx();
   const r=cv.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
@@ -193,6 +195,7 @@ function onMD(e){
   }
 }
 function onMM(e){
+  if(viewMode==='schematic'){schOnMM(e);return;}
   const r=cv.getBoundingClientRect();
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
   if(panSt.on){cam.x=panSt.cx+(sx-panSt.sx);cam.y=panSt.cy+(sy-panSt.sy);redraw();return;}
@@ -268,6 +271,7 @@ function onWheel(e){
   updateZL();redraw();
 }
 function onDbl(e){
+  if(viewMode==='schematic'){schOnDbl(e);return;}
   const r=cv.getBoundingClientRect();
   const w=s2w(e.clientX-r.left,e.clientY-r.top);
   const conn=hitConn(w.x,w.y);
@@ -325,6 +329,7 @@ function renameSystem(sys){
 let connClipboard=null;
 function onCtx(e){
   e.preventDefault();
+  if(viewMode==='schematic')return;
   const r=cv.getBoundingClientRect();
   const w=s2w(e.clientX-r.left,e.clientY-r.top);
   const sc=scope();if(!sc)return;
