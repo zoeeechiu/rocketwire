@@ -329,6 +329,11 @@ function onCtType(val){
   draftConn.type=val;
   if(AUTO_PINS[val]!==undefined){draftConn.pins=AUTO_PINS[val];document.getElementById('ct-pins').value=draftConn.pins;}
   document.getElementById('ct-cname-wrap').style.display=val==='Custom'?'block':'none';
+  // Leaving Custom drops the custom name so labels fall back to the real type
+  if(val!=='Custom'){
+    draftConn.customName='';
+    const cn=document.getElementById('ct-cname');if(cn)cn.value='';
+  }
   const prow=document.getElementById('ct-pins-row');
   const grow=document.getElementById('ct-grid-row');
   const isGrid2=['Molex','JST','Custom'].includes(val);
