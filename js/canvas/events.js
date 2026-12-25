@@ -1,40 +1,71 @@
 // ── COLLISION PUSH ──
-function pushBoxes(movedSys){
+// The box being dragged always sits exactly under the mouse. Every other box
+// is bulldozed out of its way, keeping BOX_GAP of clear space, and pushed
+// boxes push the boxes behind them in turn. A box is pushed in the direction
+// the dragged box is travelling (so it slides away continuously instead of
+// popping to the opposite side), by exactly the distance needed to clear it.
+const BOX_GAP=28;
+
+// How far must `b` move to clear `a` in each direction (all > 0 = overlapping)
+function boxClearances(a,b){
+  return{
+    right:(a.x+a.w+BOX_GAP)-b.x,
+    left :(b.x+b.w+BOX_GAP)-a.x,
+    down :(a.y+a.h+BOX_GAP)-b.y,
+    up   :(b.y+b.h+BOX_GAP)-a.y
+  };
+}
+function pushOne(a,b,mvx,mvy){
+  const c=boxClearances(a,b);
+  if(!(c.right>0&&c.left>0&&c.down>0&&c.up>0))return false; // not overlapping
+  const bRight=(b.x+b.w/2)>(a.x+a.w/2), bBelow=(b.y+b.h/2)>(a.y+a.h/2);
+  // Directions that carry b AWAY from a, preferring the way a is moving
+  let cand=[];
+  if(mvx>0&&bRight)cand.push(['x',c.right]);
+  if(mvx<0&&!bRight)cand.push(['x',-c.left]);
+  if(mvy>0&&bBelow)cand.push(['y',c.down]);
+  if(mvy<0&&!bBelow)cand.push(['y',-c.up]);
+  if(!cand.length){ // no usable motion: shortest way out, away from a's centre
+    cand=[['x',bRight?c.right:-c.left],['y',bBelow?c.down:-c.up]];
+  }
+  cand.sort((p,q)=>Math.abs(p[1])-Math.abs(q[1]));
+  const [axis,d]=cand[0];
+  if(axis==='x')b.x+=d;else b.y+=d;
+  return {dx:axis==='x'?d:0,dy:axis==='y'?d:0};
+}
+function pushBoxes(movedSys,mvx=0,mvy=0){
   const sc=scope();if(!sc)return;
-  const maxIter=10;
-  for(let iter=0;iter<maxIter;iter++){
-    let pushed=false;
-    sc.systems.forEach(other=>{
-      if(other.id===movedSys.id)return;
-      const overlap=boxOverlap(movedSys,other);
-      if(overlap){
-        pushApart(movedSys,other,overlap);
-        pushed=true;
-      }
+  // queue of boxes whose neighbours must be checked, with their motion
+  let queue=[{box:movedSys,mx:mvx,my:mvy}];
+  let guard=0;
+  for(let round=0;round<6&&queue.length;round++){
+    while(queue.length&&guard++<400){
+      const {box:a,mx,my}=queue.shift();
+      sc.systems.forEach(b=>{
+        if(b.id===a.id||b.id===movedSys.id)return; // the dragged box never yields
+        const r=pushOne(a,b,mx,my);
+        if(r)queue.push({box:b,mx:r.dx,my:r.dy});
+      });
+    }
+    // A pushed box may have been shoved back into the dragged box: go again
+    const stillHit=sc.systems.some(b=>{
+      if(b.id===movedSys.id)return false;
+      const c=boxClearances(movedSys,b);
+      return c.right>0&&c.left>0&&c.down>0&&c.up>0;
     });
-    if(!pushed)break;
+    if(stillHit)queue=[{box:movedSys,mx:0,my:0}];
   }
-  // Clamp to positive coords
-  // No boundary clamping — systems can be placed anywhere on infinite canvas
 }
-function boxOverlap(a,b){
-  const aPad=PAD/2,bPad=PAD/2;
-  const ax1=a.x-aPad,ay1=a.y-aPad,ax2=a.x+a.w+aPad,ay2=a.y+a.h+aPad;
-  const bx1=b.x-bPad,by1=b.y-bPad,bx2=b.x+b.w+bPad,by2=b.y+b.h+bPad;
-  if(ax1>=bx2||bx1>=ax2||ay1>=by2||by1>=ay2)return null;
-  const ox=Math.min(ax2-bx1,bx2-ax1),oy=Math.min(ay2-by1,by2-ay1);
-  return{ox,oy};
-}
-function pushApart(moved,other,ov){
-  if(ov.ox<ov.oy){
-    const sign=(moved.x+moved.w/2>other.x+other.w/2)?1:-1;
-    other.x-=sign*(ov.ox/2+1);
-    moved.x+=sign*(ov.ox/2+1);
-  }else{
-    const sign=(moved.y+moved.h/2>other.y+other.h/2)?1:-1;
-    other.y-=sign*(ov.oy/2+1);
-    moved.y+=sign*(ov.oy/2+1);
-  }
+// Resolve every existing overlap (e.g. layouts saved before this behaviour)
+function settleAllBoxes(sc){
+  if(!sc||!sc.systems)return false;
+  let moved=false;
+  sc.systems.forEach(s=>{
+    const before=sc.systems.map(o=>o.x+','+o.y).join('|');
+    pushBoxes(s);
+    if(sc.systems.map(o=>o.x+','+o.y).join('|')!==before)moved=true;
+  });
+  return moved;
 }
 
 // ── HIT TESTING ──
@@ -217,8 +248,10 @@ function onMM(e){
       drag.target.cpOy=(drag.startCpOy||0)+dy;
     } else {
       // Drag system box
-      drag.target.x=w.x-drag.ox;drag.target.y=w.y-drag.oy;
-      pushBoxes(drag.target);
+      const nx=w.x-drag.ox,ny=w.y-drag.oy;
+      const mvx=nx-drag.target.x,mvy=ny-drag.target.y;
+      drag.target.x=nx;drag.target.y=ny;
+      pushBoxes(drag.target,mvx,mvy);
     }
     redraw();
   }
