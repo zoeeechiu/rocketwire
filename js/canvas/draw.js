@@ -21,6 +21,7 @@ function redraw(){
   const showCnum=document.getElementById('v-cnum')?.checked;
   const showCtype=document.getElementById('v-ctype')?.checked;
   const showWlen=document.getElementById('v-wlen')?.checked;
+  const showCur=document.getElementById('v-cur')?.checked;
   const showAllCh=document.getElementById('v-ch')?.checked;
 
   // ── DRAW WIRES ──
@@ -284,12 +285,16 @@ function redraw(){
       ctx.moveTo(sA.x,sA.y);
       ctx.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,sB.x,sB.y);
       ctx.stroke();
-      if(showWlen&&wire.length){
+      const parts=[];
+      if(showWlen&&wire.length)parts.push(wire.length+' in');
+      if(showCur&&wire.current)parts.push(wire.current+' A');
+      if(parts.length){
         const mx=bpt(sA.x,c1.x,c2.x,sB.x,0.5),my=bpt(sA.y,c1.y,c2.y,sB.y,0.5);
-        const txt=wire.length+' in';
-        ctx.font=`${10*cam.scale}px -apple-system,sans-serif`;
-        const tw=ctx.measureText(txt).width+6;
-        ctx.fillStyle='rgba(255,255,255,.92)';ctx.fillRect(mx-tw/2,my-8,tw,15);
+        const txt=parts.join(' · ');
+        ctx.font=`bold ${13*cam.scale}px -apple-system,sans-serif`;
+        const tw=ctx.measureText(txt).width+10*cam.scale;
+        const th=19*cam.scale;
+        ctx.fillStyle='rgba(255,255,255,.95)';ctx.fillRect(mx-tw/2,my-th/2,tw,th);
         ctx.fillStyle='#c0392b';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.fillText(txt,mx,my);
       }

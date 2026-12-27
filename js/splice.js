@@ -632,6 +632,15 @@ function commitSplice(){
   goPage('pg-canvas');
 }
 
+function saveWireCur(){
+  if(!ST.isLoggedIn){reqAuth(saveWireCur);return;}
+  const v=parseFloat(document.getElementById('wc-val').value);
+  if(!v||v<=0){notify('Enter a valid current','err');return;}
+  const sc=scope();
+  const wire=sc?.wires.find(w=>w.id===editWireId);
+  if(wire){wire.current=v;save();redraw();notify('Wire current saved','ok');}
+  closeM('m-wirecur');
+}
 function saveWireLen(){
   if(!ST.isLoggedIn){reqAuth(saveWireLen);return;}
   const v=parseFloat(document.getElementById('wl-val').value);

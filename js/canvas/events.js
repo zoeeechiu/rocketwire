@@ -378,6 +378,7 @@ function onCtx(e){
     showCtx(e.clientX,e.clientY,[
       {header:'Wire'},
       {prop:'Length',val:wire.length?wire.length+' in':'Not set',editFn:()=>{editWireId=wire.id;document.getElementById('wl-val').value=wire.length||'';openM('m-wirelen');}},
+      {prop:'Current',val:wire.current?wire.current+' A':'Not set',editFn:()=>{editWireId=wire.id;document.getElementById('wc-val').value=wire.current||'';openM('m-wirecur');}},
       {prop:'Channels',val:chStr.length>26?chStr.slice(0,26)+'…':chStr},
       {label:chOn?'Hide channels':'Show channels',icon:chOn?'📦':'〰️',fn:()=>{wireChVis[wire.id]=!chOn;redraw();}},
       {label:'Splice wire',icon:'✂️',fn:()=>reqAuth(()=>openSplicePage(wire,w.x,w.y,false))},

@@ -152,7 +152,7 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .hx-card{background:#fff;border:1px solid #e2e5ea;border-radius:12px;margin-bottom:20px;overflow:hidden}
 .hx-card h3{display:flex;align-items:center;justify-content:space-between;background:#c0392b;color:#fff;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:10px 16px}
 .hx-count{background:rgba(255,255,255,.22);border-radius:10px;padding:1px 8px;font-size:11px;letter-spacing:0}
-.hx-row{display:grid;grid-template-columns:minmax(330px,1.2fr) minmax(330px,1.2fr) 130px 130px 110px;gap:14px;align-items:center;padding:9px 16px;border-top:1px solid #f0f1f4;white-space:nowrap}
+.hx-row{display:grid;grid-template-columns:minmax(330px,1.2fr) minmax(330px,1.2fr) 130px 84px 84px 84px;gap:14px;align-items:center;padding:9px 16px;border-top:1px solid #f0f1f4;white-space:nowrap}
 .hx-head{background:#fafbfc;border-top:none;font-size:10px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.7px;padding:8px 16px;border-bottom:1px solid #e2e5ea}
 .hx-txt{font-size:14px;color:#555}
 .hx-txt b{font-weight:600;color:#1a1a2e}
