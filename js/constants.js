@@ -25,7 +25,7 @@ function wireCss(name){
 }
 const AUTO_PINS = {'Amphenol 9-35':6,'Amphenol 13-pin':13,'Amphenol 9-98':3,'XT60':2,'XT60 x2':4,'XT30':2,'DSUB-9':9,'DSUB-15':15,'DSUB-25':25,'DSUB-37':37};
 // Connectors where user cannot change pin count
-const FIXED_PINS = new Set(['Amphenol 9-35','Amphenol 13-pin','Amphenol 9-98','XT60','XT60 x2','XT30','DSUB-9','DSUB-15','DSUB-25','DSUB-37']);
+const FIXED_PINS = new Set(['Amphenol 9-35','Amphenol 13-pin','Amphenol 9-98','XT60','XT60 x2','XT30','DSUB-9','DSUB-15','DSUB-25','DSUB-37','Bundle']);
 const PAD = 20; // collision padding around boxes
 const GRID = 14; // routing grid cell size (world units)
 
@@ -36,6 +36,7 @@ const GRID = 14; // routing grid cell size (world units)
 // an actual assigned name).
 function connTypeLabel(c){
   if(c.name)return c.name;
+  if(bundleOf(c))return `(${bundleLabel(c.bundle)})`;
   if(c.customName)return c.customName;
   return `(${c.type})`;
 }
@@ -143,7 +144,7 @@ function resyncSpliceRelationships(conn, oldChannels, oldColors){
     const stemWire=sc.wires.find(w=>w.spliceConnId===splice.id);
     if(!splice.stemChannelMap){
       const oldSpliceChannels=[...(splice.channels||[])];
-      splice.type=conn.type;splice.pins=conn.pins;
+      splice.type=conn.type;splice.pins=conn.pins;setBundle(splice,bundleOf(conn));
       splice.channels=[...conn.channels];splice.colors=[...conn.colors];
       remapChannelMapByName(splice,oldSpliceChannels,splice.channels);
       if(stemWire){

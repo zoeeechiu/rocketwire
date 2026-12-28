@@ -24,12 +24,6 @@ function harnessTypeLabel(c){
   return shortTypeLabel(t);
 }
 
-// The cable end that plugs into connector c is the opposite gender of c
-function harnessCableEnd(c){
-  const g=(c.gender||'male')==='male'?'female':'male';
-  return harnessTypeLabel(c)+' '+g;
-}
-
 function buildHarnessRows(){
   const rows={board:[],other:[],none:[]};
   // Canvas order of every system, so rows can be grouped one system at a time
@@ -80,9 +74,16 @@ function harnessSet(wireId,field,val){
 
 function harnessEsc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
 
+// Cable end that plugs into connector c: opposite gender of c. A bundle lists
+// each connector in it, identical ones counted together.
 function harnessCableHtml(c){
-  const g=(c.gender||'male')==='male'?'female':'male';
-  return `${harnessEsc(harnessTypeLabel(c))} <span class="hx-g hx-${g}">${g}</span>`;
+  const n=new Map();
+  connParts(c).forEach(p=>{
+    const g=(p.gender||'male')==='male'?'female':'male';
+    const h=`${harnessEsc(harnessTypeLabel(p))} <span class="hx-g hx-${g}">${g}</span>`;
+    n.set(h,(n.get(h)||0)+1);
+  });
+  return [...n].map(([h,k])=>`<span class="hx-part">${k>1?k+'× ':''}${h}</span>`).join(' + ');
 }
 
 function renderHarness(){
@@ -107,7 +108,7 @@ function renderHarness(){
       const inp=(f,v)=>`<div><input ${(f==='length'||f==='current')?'type="number" min="0" step="0.1" ':''}value="${harnessEsc(v||'')}" oninput="harnessSet('${id}','${f}',this.value)"></div>`;
       html+=`<div class="hx-row">
         <div class="hx-txt"><b>${harnessEsc(r.L.name)}</b> <i>to</i> <b>${harnessEsc(r.R.name)}</b></div>
-        <div class="hx-txt">${harnessCableHtml(r.L.conn)} <i>to</i> ${harnessCableHtml(r.R.conn)}</div>
+        <div class="hx-txt${bundleOf(r.L.conn)||bundleOf(r.R.conn)?' hx-multi':''}">${harnessCableHtml(r.L.conn)} <i>to</i> ${harnessCableHtml(r.R.conn)}</div>
         ${inp('partNumber',r.wire.partNumber)}${inp('inventory',r.wire.inventory)}${inp('current',r.wire.current)}${inp('length',r.wire.length)}
       </div>`;
     });

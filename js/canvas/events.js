@@ -386,7 +386,7 @@ function onCtx(e){
 
   if(conn){
     const items=[
-      {header:(conn.isSplice?'Splice ':'Connector ')+'#'+conn.num+' · '+(conn.name||conn.customName||conn.type)},
+      {header:(conn.isSplice?'Splice ':'Connector ')+'#'+conn.num+' · '+(conn.name||(bundleOf(conn)?bundleLabel(conn.bundle):conn.customName||conn.type))},
       {label:'View / edit',icon:'🔌',fn:()=>{activeConnId=conn.id;goPage('pg-conn');}},
     ];
     if(conn.isSplice){

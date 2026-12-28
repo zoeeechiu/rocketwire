@@ -201,3 +201,16 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .syp-grip{position:absolute;left:0;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;z-index:2}
 .syp-grip::after{content:"";position:absolute;left:4px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:3px;background:#cfd3da;transition:background .15s}
 .syp-grip:hover::after,.syp-grip.on::after{background:#c0392b}
+
+/* BUNDLE */
+.bdl-card{border:1px solid #e2e5ea;border-left:3px solid #c0392b;border-radius:7px;padding:8px;margin-top:8px;display:flex;flex-direction:column;gap:6px;background:#fafbfc}
+.bdl-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:#1a1a2e}
+.bdl-hd span{color:#999;font-size:10px}
+.bdl-card .sel,.bdl-card .inp{padding:6px 8px}
+.bdl-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bdl-grid label{font-size:10px;color:#888}
+.bdl-part{display:flex;flex-direction:column;align-items:center;max-width:100%}
+.bdl-ghd{height:28px;display:flex;align-items:center;font-size:11px;font-weight:700;color:#888}
+.ch-part{padding:6px 14px;background:#fafbfc;border-bottom:1px solid #f0f0f0;font-size:11px;font-weight:700;color:#c0392b}
+.hx-multi{white-space:normal;line-height:1.7}
+.hx-part{white-space:nowrap}

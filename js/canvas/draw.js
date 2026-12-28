@@ -379,7 +379,8 @@ function drawConnectorDot(conn,sc,showCnum,showCtype,hover){
   let line1='',line2='',line3='';
   // On hover show everything, with the full (unabbreviated) connector type
   if(showCnum||hover)line1='#'+conn.num;
-  if(hover)line2=conn.customName||conn.type;
+  if((hover||showCtype)&&bundleOf(conn))line2=bundleLabel(conn.bundle);
+  else if(hover)line2=conn.customName||conn.type;
   else if(showCtype)line2=conn.isSplice?shortTypeLabel(conn.type):(conn.customName||shortTypeLabel(conn.type));
   if(showCname&&conn.name)line3=conn.name;
   if(line1||line2||line3){

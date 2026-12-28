@@ -19,12 +19,14 @@ function buildConnInv(){
     const e=map.get(label);e.where.add(where);e.count++;
   };
   harnessScopes().forEach(sc=>{
-    (sc.connectors||[]).forEach(c=>{
+    // A bundle counts as the individual connectors it contains
+    (sc.connectors||[]).forEach(cn=>connParts(cn).forEach(part=>{
+      const c=bundleOf(cn)?{...part,isSplice:cn.isSplice,systemId:cn.systemId}:part;
       if(c.isSplice&&!c.systemId){add(out.other,connInvLabel(c),'Splice');return;}
       const sys=(sc.systems||[]).find(s=>s.id===c.systemId);
       if(!sys)return;
       add(/board/i.test(sys.name||'')?out.board:out.other,connInvLabel(c),sys.name);
-    });
+    }));
   });
   return out;
 }

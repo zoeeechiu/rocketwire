@@ -66,9 +66,11 @@ function renderAddForm(){
         <option value="XT30">XT30</option>
         <option value="JST">JST</option>
         <option value="Custom">Custom…</option>
+        <option value="Bundle">Bundle…</option>
       </select>
       <div id="nc-cname-wrap" style="display:none;margin-top:6px"><input class="inp" id="nc-cname" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="Custom type name"></div>
-      <span class="sl">Gender</span><select class="sel" id="nc-gender"><option>Male</option><option>Female</option></select>
+      <div id="nc-gender-row"><span class="sl">Gender</span><select class="sel" id="nc-gender"><option>Male</option><option>Female</option></select></div>
+      <div id="nc-bundle" style="display:none"></div>
       <div id="nc-pins-row"><span class="sl">Pin count</span><input class="inp" id="nc-pins" type="number" value="6" min="1" max="64" onchange="onNcPins(+this.value)"></div>
       <div id="nc-grid-row" style="display:none">
         <span class="sl">Columns</span>
@@ -98,7 +100,18 @@ function refreshExConn(){
   if(sel)sel.innerHTML=avail.map(c=>`<option value="${c.id}">#${c.num} ${connTypeLabel(c)}</option>`).join('');
 }
 function onNcType(val){
-  if(!newConnTemp)return;newConnTemp.type=val;
+  if(!newConnTemp)return;
+  const wasBundle=newConnTemp.type==='Bundle';
+  if(wasBundle&&val!=='Bundle')bundleCapture(newConnTemp);
+  const prevType=newConnTemp.type;newConnTemp.type=val;
+  const bh=document.getElementById('nc-bundle');
+  bh.style.display=val==='Bundle'?'block':'none';
+  document.getElementById('nc-gender-row').style.display=val==='Bundle'?'none':'block';
+  if(val==='Bundle'){
+    bundleBegin(newConnTemp,prevType,(document.getElementById('nc-gender').value||'Male').toLowerCase());
+    renderBundleEditor(bh,newConnTemp,renderNcCh);
+    document.getElementById('nc-pins').value=newConnTemp.pins;
+  }
   if(AUTO_PINS[val]!==undefined){newConnTemp.pins=AUTO_PINS[val];const e=document.getElementById('nc-pins');if(e)e.value=newConnTemp.pins;}
   document.getElementById('nc-cname-wrap').style.display=val==='Custom'?'block':'none';
   // Molex/JST/Custom use a rows×cols grid instead of a flat pin count
@@ -130,7 +143,7 @@ function onNcGrid(){
 }
 function renderNcCh(){
   const box=document.getElementById('nc-ch');if(!box||!newConnTemp)return;box.innerHTML='';
-  Array.from({length:Math.min(newConnTemp.pins,24)},(_,i)=>{
+  Array.from({length:newConnTemp.pins},(_,i)=>{
     const row=document.createElement('div');row.className='chmini';
     row.innerHTML=`<span class="pb">${i+1}</span><input name="new-ch-name-${i}" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="e.g. GND" value="${newConnTemp.channels[i]||''}"><select>${WC.map(c=>`<option value="${c}"${newConnTemp.colors[i]===c?' selected':''}>${c}</option>`).join('')}</select>`;
     row.querySelector('input').onchange=e=>{newConnTemp.channels[i]=e.target.value;};
@@ -205,21 +218,23 @@ function commitAdd(){
   sc.systems.push(newSys);
 
   if(addMode==='new'&&newConnTemp){
-    const pins=+document.getElementById('nc-pins')?.value||newConnTemp.pins;
+    const isBundle=newConnTemp.type==='Bundle';
+    const pins=isBundle?newConnTemp.pins:(+document.getElementById('nc-pins')?.value||newConnTemp.pins);
     const type=document.getElementById('nc-type')?.value||newConnTemp.type;
     const cname=document.getElementById('nc-cname')?.value||'';
-    const channels=Array.from({length:Math.min(pins,24)},(_,i)=>{
+    const channels=Array.from({length:pins},(_,i)=>{
       const inp=document.querySelector(`#nc-ch .chmini:nth-child(${i+1}) input`);
       return inp?inp.value:(newConnTemp.channels[i]||'');
     });
-    const colors=Array.from({length:Math.min(pins,24)},(_,i)=>{
+    const colors=Array.from({length:pins},(_,i)=>{
       const sel=document.querySelector(`#nc-ch .chmini:nth-child(${i+1}) select`);
       return sel?sel.value:(newConnTemp.colors[i]||'red');
     });
     const num=sc.connectors.length+1;
-    const gender=(document.getElementById('nc-gender')?.value||'Male').toLowerCase();
+    const gender=isBundle?newConnTemp.gender:(document.getElementById('nc-gender')?.value||'Male').toLowerCase();
     const newConn={id:'c'+Date.now(),systemId:sysId,type,customName:cname,pins,channels,colors,gender,num};
     if(['Molex','JST','Custom'].includes(type)){newConn.cols=newConnTemp.cols||5;newConn.rows=newConnTemp.rows||1;}
+    if(isBundle)setBundle(newConn,newConnTemp.bundle);
     sc.connectors.push(newConn);
     notify('System + connector added','ok');
   } else if(addMode==='existing'){
@@ -232,6 +247,7 @@ function commitAdd(){
     const newConn={id:ncid,systemId:sysId,type:ex?.type||'Amphenol 9-35',customName:ex?.customName||'',pins:ex?.pins||6,channels:[...(ex?.channels||[])],colors:[...(ex?.colors||[])],gender,num};
     if(ex?.cols){newConn.cols=ex.cols;}
     if(ex?.rows){newConn.rows=ex.rows;}
+    if(bundleOf(ex)){setBundle(newConn,mateBundle(ex.bundle));newConn.gender=newConn.bundle[0].gender;}
     sc.connectors.push(newConn);
     sc.wires.push({id:'w'+Date.now(),fromConn:existId,toConn:ncid,length:null});
     notify('System connected','ok');

@@ -601,6 +601,7 @@ function commitSplice(){
     colors: useCustomType?Array.from({length:spConnTemp.pins},(_,i)=>spConnTemp.colors[i]||'red'):[...fromConn.colors],
     num,channelMap,stemFromId:fromId,
     usedChannelIndices:[...usedChIndices]};  // which SPLICE pins flow out to a child
+  if(!useCustomType)setBundle(splice,bundleOf(fromConn));
   if(useCustomType){
     // splice pin index -> stem channel index (or null if that pin is unused)
     splice.stemChannelMap=Array.from({length:spConnTemp.pins},(_,i)=>spConnTemp.stemMap?.[i]??null);

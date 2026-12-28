@@ -16,6 +16,8 @@ function renderConnPage(){
     channels:[...conn.channels],
     colors:[...conn.colors],
   };
+  if(bundleOf(conn))bundleBegin(draftConn);
+  showBundleEditor();
   document.getElementById('ct-type').value=conn.type;
   document.getElementById('ct-pins').value=conn.pins;
   document.getElementById('ct-id').textContent='#'+conn.num;
@@ -36,21 +38,25 @@ function renderConnPage(){
   renderConnSVG(draftConn);renderChList(draftConn);checkWarn(draftConn);renderCcSel(draftConn);
 }
 
+// Left-panel bundle form (only for the Bundle type)
+function showBundleEditor(){
+  const h=document.getElementById('ct-bundle');if(!h)return;
+  const on=!!(draftConn&&draftConn._parts&&draftConn.type==='Bundle');
+  h.style.display=on?'block':'none';
+  if(on)renderBundleEditor(h,draftConn,refreshBundle);
+}
+function refreshBundle(){renderConnSVG(draftConn);renderChList(draftConn);checkWarn(draftConn);}
+
 function renderConnSVG(conn){
   const area=document.getElementById('conn-svg-area');area.innerHTML='';
   const sc=scope();
   const row=document.createElement('div');row.className='conn-pair-row';
-  const layout=PINOUTS[conn.type]||{shape:'rect',W:90,H:40,pins:[]};
-  // Generate pins for custom pin counts
-  let pins=[...layout.pins];
-  while(pins.length<conn.pins){
-    const i=pins.length;const angle=(i/conn.pins)*Math.PI*2-Math.PI/2;
-    const R=(layout.R||50)*.75;
-    pins.push({id:i+1,dx:Math.cos(angle)*R,dy:Math.sin(angle)*R});
-  }
-  pins=pins.slice(0,conn.pins);
-
-  function buildSVG(alpha){
+  // `off`: number of pins before this one (connectors inside a bundle)
+  function buildSVG(alpha,conn,off){
+    const bundled=off!==undefined;off=off||0;
+    // Pins in a bundle are numbered straight through, so they can't be renumbered
+    const edit=alpha===1&&!bundled;
+    const layout=PINOUTS[conn.type]||{shape:'rect',W:90,H:40,pins:[]};
     const ns='http://www.w3.org/2000/svg';
     // Size SVG to fit the connector — DSUB connectors need extra width
     const sh=layout.shape;
@@ -75,7 +81,7 @@ function renderConnSVG(conn){
     if(sh==='amphenol')bodyH=2*((layout.R||56)+12);
     else if(sh==='rect_grid'||sh==='rect')bodyH=gridH;
     else bodyH=layout.bodyH||layout.H||44;
-    const svgH=bodyH+60;
+    const svgH=bodyH+(bundled&&sh!=='dsub_h'?28:60); // tighter when stacked
     const cx=svgW/2, cy=svgH/2;
     const svg=document.createElementNS(ns,'svg');
     svg.style.flexShrink='0';
@@ -112,15 +118,15 @@ function renderConnSVG(conn){
         const px=cx+pin.dx, py=cy+pin.dy;
         // Gold pin ring — clickable on male side
         const pinCircle=el('circle',{cx:px,cy:py,r:9,fill:`rgba(190,150,30,${alpha})`,stroke:`rgba(130,95,15,${alpha})`,'stroke-width':1.5});
-        if(alpha===1){pinCircle.style.cursor='pointer';pinCircle.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
+        if(edit){pinCircle.style.cursor='pointer';pinCircle.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
         svg.appendChild(pinCircle);
         svg.appendChild(el('circle',{cx:px,cy:py,r:4,fill:`rgba(70,55,15,${alpha})`}));
         // Pin number — outside pin, bigger and dark, also clickable
         const ang=Math.atan2(pin.dy||0.001,pin.dx||0.001);
         const lr=18;
         const tx2=px+Math.cos(ang)*lr, ty2=py+Math.sin(ang)*lr;
-        const numEl=el('text',{x:tx2,y:ty2,'font-size':12,'font-weight':'900',fill:`rgba(10,10,10,${alpha})`,'text-anchor':'middle','dominant-baseline':'central','font-family':'sans-serif'},String(pin.id));
-        if(alpha===1){numEl.style.cursor='pointer';numEl.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
+        const numEl=el('text',{x:tx2,y:ty2,'font-size':12,'font-weight':'900',fill:`rgba(10,10,10,${alpha})`,'text-anchor':'middle','dominant-baseline':'central','font-family':'sans-serif'},String(pin.id+off));
+        if(edit){numEl.style.cursor='pointer';numEl.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
         svg.appendChild(numEl);
       });
     }
@@ -151,8 +157,8 @@ function renderConnSVG(conn){
         // Plain horizontal pin number below the stem
         t2.setAttribute('text-anchor','middle');
         t2.setAttribute('dominant-baseline','hanging');
-        t2.textContent=String(pin.id);
-        if(alpha===1){
+        t2.textContent=String(pin.id+off);
+        if(edit){
           t2.style.cursor='pointer';
           t2.onclick=()=>promptPinNum(pin,conn,svg,alpha);
         }
@@ -174,11 +180,11 @@ function renderConnSVG(conn){
         const px=bx+5+pinSp/2+col*pinSp;
         const py=by+5+pinSp/2+row*pinSp;
         const gc=el('circle',{cx:px,cy:py,r:pinR,fill:`rgba(160,150,115,${alpha})`,stroke:`rgba(90,80,50,${alpha})`,'stroke-width':1});
-        if(alpha===1){gc.style.cursor='pointer';gc.onclick=(()=>{const p2={id:i+1,dx:0,dy:0};return()=>promptPinNum(p2,conn,svg,alpha);})();}
+        if(edit){gc.style.cursor='pointer';gc.onclick=(()=>{const p2={id:i+1,dx:0,dy:0};return()=>promptPinNum(p2,conn,svg,alpha);})();}
         svg.appendChild(gc);
         svg.appendChild(el('circle',{cx:px,cy:py,r:3,fill:`rgba(25,25,25,${alpha})`}));
-        const gt=el('text',{x:px+pinR+3,y:py,'font-size':9,'font-weight':'900',fill:`rgba(10,10,10,${alpha})`,'dominant-baseline':'central','font-family':'sans-serif'},String(i+1));
-        if(alpha===1){gt.style.cursor='pointer';gt.onclick=(()=>{const p2={id:i+1,dx:0,dy:0};return()=>promptPinNum(p2,conn,svg,alpha);})();}
+        const gt=el('text',{x:px+pinR+3,y:py,'font-size':9,'font-weight':'900',fill:`rgba(10,10,10,${alpha})`,'dominant-baseline':'central','font-family':'sans-serif'},String(i+1+off));
+        if(edit){gt.style.cursor='pointer';gt.onclick=(()=>{const p2={id:i+1,dx:0,dy:0};return()=>promptPinNum(p2,conn,svg,alpha);})();}
         svg.appendChild(gt);
       }
     }
@@ -193,13 +199,13 @@ function renderConnSVG(conn){
         const px=cx+pin.dx, py=cy+pin.dy;
         const col=pin.lbl==='+'?`rgba(180,30,30,${alpha})`:`rgba(30,30,30,${alpha})`;
         const xc=el('circle',{cx:px,cy:py,r:12,fill:col,stroke:`rgba(0,0,0,${alpha*.5})`,'stroke-width':1.5});
-        if(alpha===1){xc.style.cursor='pointer';xc.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
+        if(edit){xc.style.cursor='pointer';xc.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
         svg.appendChild(xc);
         svg.appendChild(el('circle',{cx:px,cy:py,r:5,fill:`rgba(255,255,255,${alpha*.25})`}));
-        const xt=el('text',{x:px,y:py,'font-size':14,'font-weight':'900',fill:`rgba(255,255,255,${alpha})`,'text-anchor':'middle','dominant-baseline':'central','font-family':'sans-serif'},pin.lbl||String(pin.id));
-        if(alpha===1){xt.style.cursor='pointer';xt.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
+        const xt=el('text',{x:px,y:py,'font-size':14,'font-weight':'900',fill:`rgba(255,255,255,${alpha})`,'text-anchor':'middle','dominant-baseline':'central','font-family':'sans-serif'},pin.lbl||String(pin.id+off));
+        if(edit){xt.style.cursor='pointer';xt.onclick=()=>promptPinNum(pin,conn,svg,alpha);}
         svg.appendChild(xt);
-        svg.appendChild(el('text',{x:px,y:py+21,'font-size':11,'font-weight':'900',fill:`rgba(0,0,0,${alpha})`,'text-anchor':'middle','font-family':'sans-serif'},String(pin.id)));
+        svg.appendChild(el('text',{x:px,y:py+21,'font-size':11,'font-weight':'900',fill:`rgba(0,0,0,${alpha})`,'text-anchor':'middle','font-family':'sans-serif'},String(pin.id+off)));
       });
     }
     // Scrollable viewport: long connectors scroll instead of being cut off
@@ -215,6 +221,7 @@ function renderConnSVG(conn){
   const oc=othId?sc.connectors.find(c=>c.id===othId):null;
   const os=oc&&!oc.isSplice?sc.systems.find(s=>s.id===oc.systemId):null;
 
+  if(bundleOf(conn)){renderBundlePair(conn,row,sys,oc,os,buildSVG);area.appendChild(row);return;}
   if(sys){const t=document.createElement('div');t.className='conn-vis-block';t.innerHTML=`<div class="conn-tag">↖ ${sys.name}</div><div style="font-size:10px;color:#bbb;margin-top:3px">${(conn.gender||'male')} side</div>`;row.appendChild(t);}
   // Gender determines which side is the "active" (alpha=1) connector
   const isFemale=(conn.gender==='female');
@@ -228,7 +235,7 @@ function renderConnSVG(conn){
   gSel.value=conn.gender||'male';
   gSel.onchange=()=>onCtGender(gSel.value);
   mb.appendChild(gSel);
-  mb.appendChild(buildSVG(1));
+  mb.appendChild(buildSVG(1,conn));
   row.appendChild(mb);
   const sep=document.createElement('div');sep.innerHTML='<div style="font-size:22px;color:#c0392b;align-self:center">↔</div>';row.appendChild(sep);
   const fb=document.createElement('div');fb.className='conn-vis-block';
@@ -244,12 +251,52 @@ function renderConnSVG(conn){
   } else {
     fl=document.createElement('div');fl.className='vis-lbl';fl.textContent=isFemale?'MALE':'FEMALE';fl.style.cssText='font-size:11px;font-weight:700;color:#888;margin-bottom:6px';
   }
-  fb.appendChild(fl);fb.appendChild(buildSVG(0.5));row.appendChild(fb);
+  fb.appendChild(fl);fb.appendChild(buildSVG(0.5,conn));row.appendChild(fb);
   const rt=document.createElement('div');rt.className='conn-vis-block';
   if(oc)rt.innerHTML=`<div class="conn-tag">#${oc.num}${os?' · '+os.name:''} ↗</div><div style="font-size:10px;color:#bbb;margin-top:3px">${conn._otherGender||oc.gender||'male'} side</div>`;
   else rt.innerHTML='<div style="font-size:11px;color:#bbb">Not mated</div>';
   row.appendChild(rt);
   area.appendChild(row);
+}
+
+// Bundle: every connector stacked vertically, each with its own gender. The
+// right-hand column is the mating bundle, with its own genders.
+function renderBundlePair(conn,row,sys,oc,os,buildSVG){
+  const block=()=>{const d=document.createElement('div');d.className='conn-vis-block';return d;};
+  const text=(cls,t)=>{const d=document.createElement('div');d.className=cls;d.textContent=t;return d;};
+  const gSel=(val,fn)=>{
+    const s=document.createElement('select');
+    s.style.cssText='padding:4px 8px;border:1px solid #e2e5ea;border-radius:6px;font-size:12px;font-weight:600;color:#c0392b;background:#fceae8;cursor:pointer;outline:none;width:90px';
+    s.innerHTML='<option value="male">MALE</option><option value="female">FEMALE</option>';
+    s.value=val;s.onchange=()=>fn(s.value);return s;
+  };
+  // The mate's genders can be set here only when it is the same bundle
+  const mated=oc&&bundleOf(oc)&&sameConnType(conn,oc);
+  if(!mated)conn._otherGenders=undefined;
+  else if(!conn._otherGenders)conn._otherGenders=oc.bundle.map(p=>p.gender);
+  if(sys){const t=block();t.appendChild(text('conn-tag','↖ '+sys.name));row.appendChild(t);}
+  const left=block(),right=block();
+  let off=0;
+  connParts(conn).forEach((p,i)=>{
+    const add=(col,alpha,ctl)=>{
+      const d=document.createElement('div');d.className='bdl-part';
+      const h=document.createElement('div');h.className='bdl-ghd';h.appendChild(ctl);
+      d.appendChild(h);d.appendChild(buildSVG(alpha,p,off));col.appendChild(d);
+    };
+    add(left,1,gSel(p.gender,v=>{
+      bundleEdit(conn,()=>{conn._parts[i].gender=v;});
+      showBundleEditor();refreshBundle();
+    }));
+    add(right,.5,mated?gSel(conn._otherGenders[i],v=>{conn._otherGenders[i]=v;})
+      :document.createTextNode(p.gender==='female'?'MALE':'FEMALE'));
+    off+=p.pins;
+  });
+  row.appendChild(left);
+  const sep=document.createElement('div');sep.style.cssText='font-size:22px;color:#c0392b';sep.textContent='↔';row.appendChild(sep);
+  row.appendChild(right);
+  const rt=block();
+  rt.appendChild(oc?text('conn-tag',`#${oc.num}${os?' · '+os.name:''} ↗`):text('vis-lbl','Not mated'));
+  row.appendChild(rt);
 }
 
 function promptPinNum(pin, conn, svg, alpha){
@@ -293,7 +340,11 @@ function renderChList(conn){
   // trims to the final pin count.
   conn.colors=Array.from({length:conn.colors.length},(_,i)=>conn.colors[i]||'red');
   conn.channels=Array.from({length:conn.channels.length},(_,i)=>conn.channels[i]||'');
+  // Bundle: a heading where each connector's pins start
+  const heads={};let off=0;
+  if(bundleOf(conn))connParts(conn).forEach((p,k)=>{heads[off]=`${k+1} · ${p.customName||shortTypeLabel(p.type)} · ${p.gender}`;off+=p.pins;});
   conn.channels.slice(0,n).forEach((ch,i)=>{
+    if(heads[i]){const h=document.createElement('div');h.className='ch-part';h.textContent=heads[i];list.appendChild(h);}
     const row=document.createElement('div');row.className='ch-row';
     row.innerHTML=`<div class="pnum">${i+1}</div>
       <input class="chinp" name="ch-name-${i}" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" value="${ch}" placeholder="e.g. GND" data-i="${i}">
@@ -321,7 +372,8 @@ function checkWarn(conn){
   const sc=scope();
   const wire=sc?.wires.find(w=>w.fromConn===conn.id||w.toConn===conn.id);
   if(wire){const oid=wire.fromConn===conn.id?wire.toConn:wire.fromConn;const oc=sc.connectors.find(c=>c.id===oid);
-    if(oc&&oc.type!==conn.type)warns.push(`⚠ Type mismatch: ${conn.type} ↔ ${oc.type}`);
+    const tl=c=>bundleOf(c)?'Bundle ('+bundleLabel(c.bundle)+')':c.type;
+    if(oc&&!sameConnType(oc,conn))warns.push(`⚠ Type mismatch: ${tl(conn)} ↔ ${tl(oc)}`);
     if(oc&&oc.pins!==conn.pins)warns.push(`⚠ Pin count mismatch: ${conn.pins} ↔ ${oc.pins}`);
   }
   const box=document.getElementById('ct-warns');box.innerHTML='';
@@ -329,7 +381,11 @@ function checkWarn(conn){
 }
 function onCtType(val){
   if(!draftConn)return;
+  if(draftConn.type==='Bundle'&&val!=='Bundle')bundleCapture(draftConn); // remember it in case they switch back
+  const prevType=draftConn.type;
   draftConn.type=val;
+  if(val==='Bundle')bundleBegin(draftConn,prevType,draftConn.gender);
+  showBundleEditor();
   if(AUTO_PINS[val]!==undefined){draftConn.pins=AUTO_PINS[val];document.getElementById('ct-pins').value=draftConn.pins;}
   document.getElementById('ct-cname-wrap').style.display=val==='Custom'?'block':'none';
   // Leaving Custom drops the custom name so labels fall back to the real type
@@ -423,6 +479,9 @@ function mirrorToOther(){
   if(!other)return;
   if(other.isSplice){notify('Splice connectors can’t be mirrored — edit the splice instead','err');return;}
   const oldCh=[...(other.channels||[])],oldCol=[...(other.colors||[])];
+  const b=bundleOf(draftConn);
+  setBundle(other,b?mateBundle(b,bundleOf(other)):null);
+  if(b)other.gender=other.bundle[0].gender;
   other.type=draftConn.type;
   other.customName=draftConn.type==='Custom'?(draftConn.customName||''):'';
   other.pins=draftConn.pins;
@@ -432,6 +491,8 @@ function mirrorToOther(){
   other.colors=Array.from({length:other.pins},(_,i)=>draftConn.colors[i]||'red');
   resyncSpliceRelationships(other,oldCh,oldCol);
   save();
+  draftConn._otherGenders=undefined;
+  renderConnSVG(draftConn);checkWarn(draftConn); // the mate changed
   notify('Mirrored to '+matedName(other),'ok');
 }
 function onCcSys(){
@@ -475,6 +536,9 @@ function connectToExisting(){
       conn.pins=other.pins;
       if(other.cols)conn.cols=other.cols; else delete conn.cols;
       if(other.rows)conn.rows=other.rows; else delete conn.rows;
+      const ob=bundleOf(other);
+      setBundle(conn,ob?mateBundle(ob,bundleOf(conn)):null);
+      if(ob)conn.gender=conn.bundle[0].gender;
     }
     // 2) Copy channel names + wire colors pin-for-pin across the full
     //    (matched) pin count.
@@ -503,11 +567,18 @@ function saveConn(){
   if(conn&&draftConn){
     // Commit all draft fields back to the real connector
     conn.type=draftConn.type;
+    setBundle(conn,bundleOf(draftConn));
     conn.customName=draftConn.customName;
     conn.name=draftConn.name;
     conn.gender=draftConn.gender;
     // Mated connector's gender, edited from this page
-    if(draftConn._otherGender){
+    if(bundleOf(draftConn)){
+      const oth=matedConnector(conn);
+      if(oth&&bundleOf(oth)&&draftConn._otherGenders){
+        oth.bundle.forEach((p,i)=>{p.gender=draftConn._otherGenders[i]||p.gender;});
+        oth.gender=oth.bundle[0].gender;
+      }
+    } else if(draftConn._otherGender){
       const w=sc.wires.find(w=>w.fromConn===conn.id||w.toConn===conn.id);
       const oid=w?(w.fromConn===conn.id?w.toConn:w.fromConn):null;
       const oth=oid?sc.connectors.find(c=>c.id===oid):null;
