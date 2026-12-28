@@ -55,6 +55,11 @@ function bestEdgeForConn(conn, sys, sc){
   return bestEdge;
 }
 
+// Side of a box closest to a point
+function nearestSide(sys,p){
+  return [['right',Math.abs(sys.x+sys.w-p.x)],['left',Math.abs(p.x-sys.x)],
+    ['top',Math.abs(p.y-sys.y)],['bottom',Math.abs(sys.y+sys.h-p.y)]].sort((a,b)=>a[1]-b[1])[0][0];
+}
 function connEdgePos(conn){
   const sc=scope();if(!sc)return{x:0,y:0,edge:'right'};
   // Free-floating splice (from wire): use stored x/y
@@ -65,6 +70,12 @@ function connEdgePos(conn){
   if(!sys)return{x:0,y:0,edge:'right'};
 
   const edge=bestEdgeForConn(conn,sys,sc);
+
+  // Being dragged: the dot (and so its wires and label) follows the mouse.
+  // It snaps onto a side again on release.
+  if(drag.on&&drag.isConnDot&&drag.target===conn&&drag.pos){
+    return{x:drag.pos.x,y:drag.pos.y,edge:drag.dropSys?nearestSide(drag.dropSys,drag.pos):edge};
+  }
 
   // All connectors on this system that land on the same edge — place them evenly
   const onEdge=sc.connectors.filter(c=>c.systemId===sys.id&&bestEdgeForConn(c,sys,sc)===edge);

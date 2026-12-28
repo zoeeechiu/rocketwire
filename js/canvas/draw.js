@@ -346,6 +346,14 @@ function redraw(){
   // Hovered connector is drawn LAST so it sits on top of its neighbours
   const hov=sc.connectors.find(c=>c.id===hoverConnId);
   if(hov)drawConnectorDot(hov,sc,showCnum,showCtype,true);
+  // Connector being dragged over another system: outline it
+  if(drag.on&&drag.isConnDot&&drag.dropSys){
+    const t=drag.dropSys,tp=w2s(t.x,t.y),g=5*cam.scale;
+    ctx.save();
+    ctx.strokeStyle='#c0392b';ctx.lineWidth=2.5*cam.scale;ctx.setLineDash([7*cam.scale,5*cam.scale]);
+    ctx.strokeRect(tp.x-g,tp.y-g,t.w*cam.scale+2*g,t.h*cam.scale+2*g);
+    ctx.restore();
+  }
 }
 
 function drawConnectorDot(conn,sc,showCnum,showCtype,hover){

@@ -135,6 +135,33 @@ function reorderConnOnEdge(conn, sys, edge, w, sc){
 }
 
 // ── CANVAS EVENTS ──
+// ── MOVE A CONNECTOR TO ANOTHER SYSTEM ──
+// Drag a connector dot onto a different box and release. Everything on the
+// connector (type, pins, net names, wires) goes with it. Nothing changes until
+// the drop; released over empty space it just stays on its own system.
+function connDropTarget(conn,w,sc){
+  const M=10; // a little slack around the box
+  return sc.systems.find(s=>s.id!==conn.systemId&&
+    w.x>=s.x-M&&w.x<=s.x+s.w+M&&w.y>=s.y-M&&w.y<=s.y+s.h+M)||null;
+}
+function moveConnToSystem(conn,sys,w,sc){
+  const wires=sc.wires.filter(x=>x.fromConn===conn.id||x.toConn===conn.id);
+  const loops=wires.some(x=>{
+    const o=sc.connectors.find(c=>c.id===(x.fromConn===conn.id?x.toConn:x.fromConn));
+    return o&&o.systemId===sys.id;
+  });
+  if(loops){notify(`Can't move: this connector is already wired to ${sys.name}`,'err');return;}
+  // Attach to whichever side it was dropped nearest to
+  const side=nearestSide(sys,w);
+  conn.systemId=sys.id;
+  conn._pinnedEdge=side;conn._edge=side;delete conn._edgeT;
+  // Hand-made bends were for the old route
+  wires.forEach(x=>{x.cpOx=0;x.cpOy=0;delete x.sch;});
+  reorderConnOnEdge(conn,sys,side,w,sc);
+  autoSizeSystems(sc);
+  pushBoxes(sys); // the box may have grown to fit
+  notify(`Connector moved to ${sys.name}`,'ok');
+}
 function onMD(e){
   if(viewMode==='schematic'){schOnMD(e);return;}
   hideCtx();
@@ -221,7 +248,9 @@ function onMM(e){
       const conn2=drag.target;
       const sc2=scope();
       const sys2=sc2?.systems.find(s=>s.id===conn2.systemId);
-      if(sys2){
+      drag.pos=w;
+      drag.dropSys=sc2?connDropTarget(conn2,w,sc2):null;
+      if(sys2&&!drag.dropSys){
         // Find which of the 4 edge midpoints is closest to the mouse
         const edgeMids=[
           {edge:'right',  x:sys2.x+sys2.w,     y:sys2.y+sys2.h/2},
@@ -260,10 +289,23 @@ function onMM(e){
     redraw();
   }
 }
+// Released outside the canvas (side panel, top bar…): end the drag there too,
+// otherwise it would still be stuck to the mouse on the way back
+window.addEventListener('mouseup',e=>{
+  if(e.target===cv||!(drag.on||panSt.on))return;
+  drag.dropSys=null;panSt.empty=false;
+  onMU();
+});
 function onMU(){
   // A click on empty canvas (no real panning) unselects the system
   if(panSt.empty&&Math.hypot(cam.x-panSt.cx,cam.y-panSt.cy)<4)clearSysSel();
-  if(drag.on||panSt.on)save();drag={on:false};panSt={on:false};cv.style.cursor='default';
+  const d=drag,moved=d.on||panSt.on;
+  drag={on:false};panSt={on:false};cv.style.cursor='default';
+  if(d.on&&d.isConnDot){
+    if(d.dropSys)moveConnToSystem(d.target,d.dropSys,d.pos,scope());
+    redraw(); // clear the drag preview
+  }
+  if(moved)save();
 }
 function onWheel(e){
   e.preventDefault();
