@@ -205,6 +205,7 @@ async function doCopyProj(){
 // CANVAS ENGINE
 // ═══════════════════════════════════════════════════════
 function initCanvas(){
+  if(currentPage!=='pg-canvas')return; // user already moved on to another page
   cv=document.getElementById('cvs');
   sizeCanvas();
   cv.onmousedown=onMD;cv.onmousemove=onMM;cv.onmouseup=onMU;cv.onmouseleave=()=>{if(hoverConnId){hoverConnId=null;redraw();}};
@@ -248,7 +249,7 @@ function fitView(){
   viewBoxes(sc).forEach(s=>{minX=Math.min(minX,s.x);minY=Math.min(minY,s.y);maxX=Math.max(maxX,s.x+s.w);maxY=Math.max(maxY,s.y+s.h);});
   const pad=80,cw=cv?cv.clientWidth:600,ch=cv?cv.clientHeight:400;
   const sx=(cw-pad*2)/Math.max(maxX-minX,1),sy=(ch-pad*2)/Math.max(maxY-minY,1);
-  cam.scale=Math.min(sx,sy,1.4);
+  cam.scale=Math.max(.1,Math.min(sx,sy,1.4)); // never 0/negative on a tiny canvas
   cam.x=(cw-(maxX+minX)*cam.scale)/2;cam.y=(ch-(maxY+minY)*cam.scale)/2;
   updateZL();redraw();
 }
