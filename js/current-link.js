@@ -1,9 +1,11 @@
 // ═══════════════════════════════════════════════════════
 // SYSTEM CURRENT DRAW ↔ WIRE CURRENT
-// A system's "Maximum current draw" and the current of every wire connected
-// to it are kept the same: changing either changes the other. Boards are left
-// out (they pass current on to several systems).
-// On a wire between two non-board systems either draw may apply: the last edit
+// For a system with ONE connector, its "Maximum current draw" and the current
+// of the wire on it are the same thing: changing either changes the other.
+// With several connectors there is no telling how the draw is split, so
+// neither side touches the other and the user enters each wire's current.
+// Boards are left out (they pass current on to several systems).
+// On a wire between two such systems either draw may apply: the last edit
 // wins, and editing the wire updates whichever system it was in step with.
 // ═══════════════════════════════════════════════════════
 function isBoardSys(s){return /board/i.test(s?.name||'');}
@@ -13,10 +15,11 @@ function sysDraw(s){
   const v=n.length?Math.max(...n):0;
   return v>0?+v.toFixed(6):null;
 }
-// Non-board systems at the two ends of a wire
+function hasOneConnector(sys,sc){return sc.connectors.filter(c=>c.systemId===sys.id).length===1;}
+// Systems at the ends of a wire whose draw is linked to it
 function wireLoads(w,sc){
   const ids=[w.fromConn,w.toConn].map(id=>sc.connectors.find(c=>c.id===id)?.systemId).filter(Boolean);
-  return [...new Set(ids)].map(id=>sc.systems.find(s=>s.id===id)).filter(s=>s&&!isBoardSys(s));
+  return [...new Set(ids)].map(id=>sc.systems.find(s=>s.id===id)).filter(s=>s&&!isBoardSys(s)&&hasOneConnector(s,sc));
 }
 function pushDrawToWires(sys,sc){
   if(isBoardSys(sys))return;
@@ -36,7 +39,7 @@ function setWireCurrent(w,val,sc){
   if(typeof refreshSysPanel==='function')refreshSysPanel();
 }
 // Wires that have no current yet (just drawn, spliced, or older than this
-// feature) take the draw of the system they feed. Returns true if any changed.
+// feature) take the draw of the system they feed, if it is linked. Returns true if any changed.
 function fillWireCurrents(){
   if(!navStack[0])return false;
   let changed=false;
@@ -47,12 +50,14 @@ function fillWireCurrents(){
   }));
   return changed;
 }
-// A connector was moved from one system to another: its wires follow the new one
+// A connector was moved from one system to another (already updated on `conn`)
 function relinkMovedConn(conn,from,sc){
+  // It was the only connector there, so its wires carried that system's draw
+  const old=from&&!isBoardSys(from)&&!sc.connectors.some(c=>c.systemId===from.id)?sysDraw(from):null;
   const to=sc.systems.find(s=>s.id===conn.systemId);
   sc.wires.filter(w=>w.fromConn===conn.id||w.toConn===conn.id).forEach(w=>{
-    const d=to&&!isBoardSys(to)?sysDraw(to):null;
+    const d=to&&wireLoads(w,sc).includes(to)?sysDraw(to):null;
     if(d)w.current=d;
-    else if(from&&!isBoardSys(from)&&w.current&&w.current===sysDraw(from))w.current=null;
+    else if(old&&w.current===old)w.current=null;
   });
 }
