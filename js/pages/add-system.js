@@ -138,15 +138,70 @@ function renderNcCh(){
     box.appendChild(row);
   });
 }
+// Free spot for a new w×h box right beside the existing ones. Tries every side
+// of every box and picks the one closest to `anchorId`'s box (or to the middle
+// of the layout) that overlaps nothing, stays off the wires where possible,
+// and enlarges the overall layout least, so the view barely has to zoom out.
+// boxes: [{id,x,y,w,h}], links: [[idA,idB]] pairs of wired boxes.
+function findFreeSpot(boxes,w,h,anchorId,links){
+  if(!boxes.length)return{x:100,y:100};
+  const GAP=60;
+  const mid=b=>({x:b.x+b.w/2,y:b.y+b.h/2});
+  const median=a=>{a=a.slice().sort((p,q)=>p-q);return a[Math.floor((a.length-1)/2)];};
+  const anchorBox=boxes.find(b=>b.id===anchorId);
+  // Median, not average: one stray far-away system must not pull it off
+  const anchor=anchorBox?mid(anchorBox):{x:median(boxes.map(b=>mid(b).x)),y:median(boxes.map(b=>mid(b).y))};
+  const extent=list=>{
+    const W=Math.max(...list.map(b=>b.x+b.w))-Math.min(...list.map(b=>b.x));
+    const H=Math.max(...list.map(b=>b.y+b.h))-Math.min(...list.map(b=>b.y));
+    return Math.max(W,H*1.6); // canvas is wider than tall
+  };
+  const base=extent(boxes);
+  const segs=(links||[]).map(([a,b])=>[boxes.find(o=>o.id===a),boxes.find(o=>o.id===b)])
+    .filter(([a,b])=>a&&b&&a!==b).map(([a,b])=>[mid(a),mid(b)]);
+  const onWire=c=>segs.some(([p,q])=>{
+    for(let t=0;t<=1;t+=0.02){
+      const x=p.x+(q.x-p.x)*t,y=p.y+(q.y-p.y)*t;
+      if(x>c.x-10&&x<c.x+w+10&&y>c.y-10&&y<c.y+h+10)return true;
+    }
+    return false;
+  });
+  let best=null;
+  boxes.forEach(b=>{
+    const cx=b.x+(b.w-w)/2,cy=b.y+(b.h-h)/2;
+    [[b.x+b.w+GAP,cy],[b.x-w-GAP,cy],[cx,b.y+b.h+GAP],[cx,b.y-h-GAP]].forEach(([x,y])=>{
+      const c={x,y,w,h};
+      if(boxes.some(o=>x<o.x+o.w+GAP-1&&x+w+GAP-1>o.x&&y<o.y+o.h+GAP-1&&y+h+GAP-1>o.y))return;
+      const m=mid(c);
+      const score=Math.hypot(m.x-anchor.x,m.y-anchor.y)+(extent([...boxes,c])-base)+(onWire(c)?200:0);
+      if(!best||score<best.score)best={x,y,score};
+    });
+  });
+  return{x:best.x,y:best.y}; // the outermost box always has a free side
+}
 function commitAdd(){
   if(!ST.isLoggedIn){reqAuth(commitAdd);return;}
   const name=document.getElementById('ns-name').value.trim();
   if(!name){notify('Enter a system name','err');return;}
   const sc=scope();
-  // Place new system spaced out
-  let x=100+(sc.systems.length%4)*200,y=100+Math.floor(sc.systems.length/4)*160;
+  const existId=addMode==='existing'?document.getElementById('ex-conn')?.value:null;
+  if(addMode==='existing'&&!existId){notify('Select a connector','err');return;}
+  // Place it next to the system it connects to, or beside the others
+  const w=Math.max(140,name.length*8+20),h=60;
+  const sysOf=id=>sc.connectors.find(c=>c.id===id)?.systemId;
+  const links=sc.wires.map(wr=>[sysOf(wr.fromConn),sysOf(wr.toConn)]);
+  const anchorId=existId?sysOf(existId):null;
+  const loose=sc.connectors.filter(c=>c.isSplice&&!c.systemId).map(c=>({id:c.id,x:(c.x||0)-10,y:(c.y||0)-10,w:20,h:20}));
+  const {x,y}=findFreeSpot([...sc.systems,...loose],w,h,anchorId,links);
+  // Schematic View keeps its own positions: find a spot there too if in use
+  let sch=null;
+  if(sc.systems.some(s=>s.sch)){
+    const p=findFreeSpot(schProxies(schBuildLayout(sc)),w,h,anchorId,links);
+    sch={cx:p.x+w/2,cy:p.y+h/2};
+  }
   const sysId='s'+Date.now();
-  const newSys={id:sysId,name,x,y,w:Math.max(140,name.length*8+20),h:60,systems:[],connectors:[],wires:[],splices:[]};
+  const newSys={id:sysId,name,x,y,w,h,systems:[],connectors:[],wires:[],splices:[]};
+  if(sch)newSys.sch=sch;
   sc.systems.push(newSys);
 
   if(addMode==='new'&&newConnTemp){
@@ -168,8 +223,6 @@ function commitAdd(){
     sc.connectors.push(newConn);
     notify('System + connector added','ok');
   } else if(addMode==='existing'){
-    const existId=document.getElementById('ex-conn')?.value;
-    if(!existId){notify('Select a connector','err');return;}
     const ex=sc.connectors.find(c=>c.id===existId);
     const num=sc.connectors.length+1;
     const ncid='c'+Date.now();
