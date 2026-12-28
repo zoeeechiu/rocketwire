@@ -639,7 +639,7 @@ function saveWireCur(){
   if(!v||v<=0){notify('Enter a valid current','err');return;}
   const sc=scope();
   const wire=sc?.wires.find(w=>w.id===editWireId);
-  if(wire){wire.current=v;save();redraw();notify('Wire current saved','ok');}
+  if(wire){setWireCurrent(wire,v,sc);save();redraw();notify('Wire current saved','ok');}
   closeM('m-wirecur');
 }
 function saveWireLen(){

@@ -153,7 +153,9 @@ function moveConnToSystem(conn,sys,w,sc){
   if(loops){notify(`Can't move: this connector is already wired to ${sys.name}`,'err');return;}
   // Attach to whichever side it was dropped nearest to
   const side=nearestSide(sys,w);
+  const from=sc.systems.find(s=>s.id===conn.systemId);
   conn.systemId=sys.id;
+  relinkMovedConn(conn,from,sc);
   conn._pinnedEdge=side;conn._edge=side;delete conn._edgeT;
   // Hand-made bends were for the old route
   wires.forEach(x=>{x.cpOx=0;x.cpOy=0;delete x.sch;});

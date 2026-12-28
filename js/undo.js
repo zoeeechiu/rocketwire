@@ -119,6 +119,7 @@ function applySnapshot(snap) {
     const hint = document.getElementById('empty-hint');
     const sc = scope();
     if (hint) hint.style.display = (sc && sc.systems.length) ? 'none' : 'flex';
+    refreshSysPanel();
     redraw();
   }
   buildBC(currentPage);

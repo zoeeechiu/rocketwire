@@ -65,11 +65,22 @@ function harnessSet(wireId,field,val){
     const w=(sc.wires||[]).find(x=>x.id===wireId);
     if(w){
       // Length is the same value as the canvas wire length (inches)
-      if(field==='length'||field==='current'){const n=parseFloat(val);w[field]=(n>0)?n:null;}
+      if(field==='current'){setWireCurrent(w,val,sc);refreshHarnessCurrents(wireId);}
+      else if(field==='length'){const n=parseFloat(val);w[field]=(n>0)?n:null;}
       else w[field]=val;
       save();return;
     }
   }
+}
+
+// Other wires of the same system may have changed too: update their boxes
+// (not the one being typed in)
+function refreshHarnessCurrents(exceptId){
+  const cur=new Map();
+  harnessScopes().forEach(sc=>(sc.wires||[]).forEach(w=>cur.set(w.id,w.current)));
+  document.querySelectorAll('#sheet-body input[data-cur]').forEach(i=>{
+    if(i.dataset.cur!==exceptId)i.value=cur.get(i.dataset.cur)||'';
+  });
 }
 
 function harnessEsc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');}
@@ -105,7 +116,7 @@ function renderHarness(){
     if(!list.length)html+='<div class="hx-empty">No wires</div>';
     list.forEach(r=>{
       const id=harnessEsc(r.wire.id);
-      const inp=(f,v)=>`<div><input ${(f==='length'||f==='current')?'type="number" min="0" step="0.1" ':''}value="${harnessEsc(v||'')}" oninput="harnessSet('${id}','${f}',this.value)"></div>`;
+      const inp=(f,v)=>`<div><input ${(f==='length'||f==='current')?'type="number" min="0" step="any" ':''}${f==='current'?`data-cur="${id}" `:''}value="${harnessEsc(v||'')}" oninput="harnessSet('${id}','${f}',this.value)"></div>`;
       html+=`<div class="hx-row">
         <div class="hx-txt"><b>${harnessEsc(r.L.name)}</b> <i>to</i> <b>${harnessEsc(r.R.name)}</b></div>
         <div class="hx-txt${bundleOf(r.L.conn)||bundleOf(r.R.conn)?' hx-multi':''}">${harnessCableHtml(r.L.conn)} <i>to</i> ${harnessCableHtml(r.R.conn)}</div>

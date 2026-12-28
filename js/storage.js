@@ -54,6 +54,7 @@ function touchProjectTree(node) {
 // an automatic cloud merge while the user is still authoring.
 function save() {
   if (activeProjId) {
+    fillWireCurrents(); // new wires pick up their system's current draw
     const proj = ST.projects.find(p => p.id === activeProjId);
     if (proj && navStack.length > 0) {
       // Persist the live scope back into its parent object, then mirror the

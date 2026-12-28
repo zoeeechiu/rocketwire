@@ -210,7 +210,8 @@ function initCanvas(){
   cv.onmousedown=onMD;cv.onmousemove=onMM;cv.onmouseup=onMU;cv.onmouseleave=()=>{if(hoverConnId){hoverConnId=null;redraw();}};
   cv.onwheel=onWheel;cv.oncontextmenu=onCtx;cv.ondblclick=onDbl;
   // Clear any boxes that overlap (older layouts) so none block another
-  if(settleAllBoxes(scope()))save();
+  const filled=fillWireCurrents();
+  if(settleAllBoxes(scope())||filled)save();
   fitView();
 }
 // Size the canvas backing store to the device's actual pixel density so

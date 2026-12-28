@@ -49,11 +49,14 @@ function syncSysPanel(){
   document.getElementById('syp-notes').value=sys.notes||'';
   updateDatasheetBtn();updateSysPower();
 }
+// Refill the inputs after the system changed somewhere else
+function refreshSysPanel(){_panelSysId=null;syncSysPanel();}
 function sysSet(field,val){
   const sys=selSys();if(!sys)return;
   if(!ST.isLoggedIn){reqAuth(()=>{});_panelSysId=null;syncSysPanel();return;}
   val=(val||'').trim();
   if(val)sys[field]=val;else delete sys[field];
+  if(field==='maxCurrent'){pushDrawToWires(sys,scope());redraw();}
   save();updateDatasheetBtn();
 }
 // Numbers in a typed value, in base units: "12" → [12], "500 mA" → [0.5],
