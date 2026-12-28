@@ -106,3 +106,32 @@ function copySystem(sys){
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&selSysId&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))clearSysSel();
 });
+
+// ── RESIZE HANDLE ──
+// Drag the panel's left edge to widen it. The fields fill the panel, so they
+// stretch with it. The width is remembered on this computer.
+(function(){
+  const sp=document.getElementById('syp'),grip=document.getElementById('syp-grip');
+  if(!sp||!grip)return;
+  const MIN=210,KEY='rw-syp-width';
+  const setW=w=>{
+    sp.style.width=Math.round(Math.max(MIN,Math.min(w,window.innerWidth*0.6)))+'px';
+    if(currentPage==='pg-canvas'&&cv){sizeCanvas();redraw();}
+  };
+  let saved=0;
+  try{saved=parseInt(localStorage.getItem(KEY),10)||0;}catch(e){}
+  if(saved>=MIN)sp.style.width=saved+'px'; // CSS max-width caps it on small windows
+  const remember=()=>{try{localStorage.setItem(KEY,parseInt(sp.style.width,10));}catch(e){}};
+  let st=null;
+  grip.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault(); // no text selection while dragging
+    st={x:e.clientX,w:sp.offsetWidth};
+    grip.setPointerCapture(e.pointerId);grip.classList.add('on');
+  });
+  grip.addEventListener('pointermove',e=>{if(st)setW(st.w+st.x-e.clientX);});
+  const end=()=>{if(!st)return;st=null;grip.classList.remove('on');remember();};
+  grip.addEventListener('pointerup',end);
+  grip.addEventListener('pointercancel',end);
+  grip.addEventListener('dblclick',()=>{setW(MIN);remember();});
+})();
