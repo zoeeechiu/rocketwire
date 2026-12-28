@@ -216,12 +216,27 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .hx-multi{white-space:normal;line-height:1.7}
 .hx-part{white-space:nowrap}
 
+/* POWER SHEET */
+#pg-power{overflow-y:auto;overflow-x:hidden;background:#f2f4f7}
+.pw-row{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 84px 112px 104px minmax(0,1.5fr)}
+.pw-total{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #e2e5ea;border-left:4px solid #c0392b;border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.pw-lbl{font-size:14px;font-weight:600;color:#1a1a2e}
+.pw-note{font-size:12px;color:#888;margin-top:3px}
+.pw-num{font-size:28px;font-weight:700;color:#c0392b;white-space:nowrap}
+.pw-w{font-size:14px;font-weight:700;color:#1a1a2e}
+.pw-w.pw-in{color:#aaa;font-weight:500}
+.pw-path{font-size:11px;color:#999}
+.pw-ds{display:flex;gap:6px}
+.pw-ds .cv-btn{white-space:nowrap;flex-shrink:0}
+.pw-ds .cv-btn:disabled{opacity:.45;cursor:default;border-color:#e2e5ea;color:#444}
+
 /* Narrow windows: every sheet column shrinks in proportion, never scrolls sideways */
 @media(max-width:1000px){
   .hx-wrap{padding-left:12px;padding-right:12px}
   .hx-row{gap:8px;padding-left:10px;padding-right:10px;grid-template-columns:minmax(0,2.2fr) minmax(0,2.6fr) minmax(0,1.2fr) repeat(3,minmax(0,.9fr))}
   .bd-row{grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,.8fr)) repeat(2,minmax(0,1fr))}
   .cn-row{grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,1.6fr)}
+  .pw-row{grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr) minmax(0,.7fr) minmax(0,.7fr) minmax(0,.9fr) minmax(0,1.8fr)}
   .hx-txt{font-size:13px}
   .hx-g{font-size:10px;padding:1px 6px}
   .hx-head{letter-spacing:.2px}

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RocketWire</title>
-  <link rel="stylesheet" href="css/styles.css?v=1790381100">
+  <link rel="stylesheet" href="css/styles.css?v=1790381400">
   <link rel="stylesheet" href="css/folders.css">
 </head>
 <body>
@@ -50,7 +50,6 @@
       <button class="cv-btn" onclick="zoomBy(0.87)">－ Zoom</button>
       <button class="cv-btn" onclick="fitView()">Fit view</button>
       <button class="cv-btn" onclick="reqAuth(()=>goAdd())">+ Add system</button>
-      <button class="cv-btn" id="view-toggle" onclick="toggleView()">Schematic View</button>
     </div>
     <div class="zoom-badge" id="zlbl">100%</div>
   </div>
@@ -65,6 +64,8 @@
         <label class="pchk"><input type="checkbox" id="v-wlen" onchange="redraw()"><span>Wire lengths</span></label>
         <label class="pchk"><input type="checkbox" id="v-cur" onchange="redraw()"><span>Wire current</span></label>
         <label class="pchk"><input type="checkbox" id="v-ch" onchange="redraw()"><span>All channel wires</span></label>
+        <button class="cv-btn" id="view-toggle" style="width:100%;margin:6px 0" onclick="toggleView()">Schematic View</button>
+        <button class="cv-btn" style="width:100%" onclick="openPower()">Power</button>
       </div>
       <div class="rp-sec">
         <h5>Legend</h5>
@@ -123,6 +124,11 @@
 <!-- CONNECTOR INVENTORY -->
 <div class="page" id="pg-connlist">
   <div id="connlist-body"></div>
+</div>
+
+<!-- POWER SHEET -->
+<div class="page" id="pg-power">
+  <div id="power-body"></div>
 </div>
 
 <!-- CONNECTOR PAGE -->
@@ -351,7 +357,7 @@
   <script src="js/current-link.js?v=1790381200"></script>
   <script src="js/state.js?v=1790380042"></script>
   <script src="js/project-sync.js?v=1790380042"></script>
-  <script src="js/storage.js?v=1790381200"></script>
+  <script src="js/storage.js?v=1790381300"></script>
   <script src="js/undo.js?v=1790381200"></script>
   <script src="js/pages/home.js?v=1790381200"></script>
   <script src="js/folders.js?v=1790380042"></script>
@@ -361,7 +367,8 @@
   <script src="js/canvas/events.js?v=1790381200"></script>
   <script src="js/splice.js?v=1790381200"></script>
   <script src="js/panels.js?v=1790380042"></script>
-  <script src="js/pages/system-panel.js?v=1790381200"></script>
+  <script src="js/pages/system-panel.js?v=1790381300"></script>
+  <script src="js/pages/power.js?v=1790381400"></script>
   <script src="js/pages/connector.js?v=1790381000"></script>
   <script src="js/pages/add-system.js?v=1790381000"></script>
   <script src="js/pages/boards.js?v=1790380042"></script>

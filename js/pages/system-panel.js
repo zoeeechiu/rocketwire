@@ -54,10 +54,16 @@ function refreshSysPanel(){_panelSysId=null;syncSysPanel();}
 function sysSet(field,val){
   const sys=selSys();if(!sys)return;
   if(!ST.isLoggedIn){reqAuth(()=>{});_panelSysId=null;syncSysPanel();return;}
+  setSysSpec(sys,field,val,scope());
+  if(field==='maxCurrent')redraw();
+  save();updateDatasheetBtn();
+}
+// Store one spec on a system (shared with the Power sheet). `sc` = its scope.
+function setSysSpec(sys,field,val,sc){
   val=(val||'').trim();
   if(val)sys[field]=val;else delete sys[field];
-  if(field==='maxCurrent'){pushDrawToWires(sys,scope());redraw();}
-  save();updateDatasheetBtn();
+  if(field==='maxCurrent')pushDrawToWires(sys,sc);
+  if(_panelSysId===sys.id&&currentPage!=='pg-canvas')_panelSysId=null; // refill when the canvas is back
 }
 // Numbers in a typed value, in base units: "12" → [12], "500 mA" → [0.5],
 // "9-36 V" → [9,36]
@@ -79,12 +85,14 @@ function updateSysPower(){
   document.getElementById('syp-power').textContent=
     sysPowerText(document.getElementById('syp-volt').value,document.getElementById('syp-amp').value);
 }
-function datasheetHref(){
-  let u=(document.getElementById('syp-url').value||'').trim();
+// Typed link → safe web address ('' if it isn't one)
+function urlOf(txt){
+  let u=(txt||'').trim();
   if(!u)return '';
   if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
   return /^https?:/i.test(u)?u:'';
 }
+function datasheetHref(){return urlOf(document.getElementById('syp-url').value);}
 function updateDatasheetBtn(){
   const b=document.getElementById('syp-open');if(!b)return;
   const ok=!!datasheetHref();
