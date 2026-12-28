@@ -198,6 +198,7 @@ async function pushChanges(projId) {
   try {
     for (const p of toPush) {
       try {
+        const before = await historyBeforePush(p); // history.js
         const row = { id: p.id, user_id: sbUser.id, name: p.name, data: p, updated_at: new Date().toISOString() };
         // .select() returns the row the database really wrote, so a write that
         // RLS drops can't masquerade as success.
@@ -206,6 +207,7 @@ async function pushChanges(projId) {
         if (!written || written.length !== 1) throw new Error('database wrote 0 rows');
         h[p.id] = projHash(p);
         pushed.push(p);
+        await historyAfterPush(p, before);
       } catch (e) {
         console.warn('[RocketWire] push failed for project', p.id, '"' + p.name + '"',
           '| signed in as', sbUser.email, sbUser.id, '|', e);
@@ -380,7 +382,7 @@ function loadFromCloud() { return pullFromCloud({ manual: true }); }
 // in the middle of editing a connector / splice / new system.
 function autoPull() {
   if (!sbUser) return;
-  if (['pg-conn', 'pg-add', 'pg-splice', 'pg-sheet', 'pg-boards', 'pg-connlist', 'pg-power'].includes(currentPage)) return;
+  if (['pg-conn', 'pg-add', 'pg-splice', 'pg-sheet', 'pg-boards', 'pg-connlist', 'pg-power', 'pg-history'].includes(currentPage)) return;
   if (Date.now() - _lastAutoPull < 3000) return;
   _lastAutoPull = Date.now();
   pullFromCloud();
@@ -455,6 +457,8 @@ function goPage(id) {
   addTopbarSyncButton(); // no-op if it already exists
   const syncBtnEl = document.getElementById('sync-btn');
   if (syncBtnEl) syncBtnEl.style.display = (id === 'pg-canvas' || id === 'pg-home') ? '' : 'none';
+  const histBtnEl = document.getElementById('history-btn');
+  if (histBtnEl) histBtnEl.style.display = id === 'pg-home' ? 'none' : ''; // history is per project
   syncButtonLabels();
   // Always persist current page immediately so refresh knows where to return
   try { localStorage.setItem('rw3_page', id); } catch(e) {}
@@ -467,6 +471,7 @@ function goPage(id) {
   if (id === 'pg-boards') { renderBoards(); }
   if (id === 'pg-connlist') { renderConnInv(); }
   if (id === 'pg-power') { renderPower(); }
+  if (id === 'pg-history') { renderHistory(); }
 }
 
 function buildBC(pageId) {
@@ -502,7 +507,7 @@ function buildBC(pageId) {
         bc.appendChild(btn(sc.label, false, () => { navStack = navStack.slice(0, i + 1); goPage('pg-canvas'); }));
       });
       bc.appendChild(sep());
-      const labels = { 'pg-conn': 'Connector', 'pg-add': 'Add system', 'pg-splice': 'Splice', 'pg-sheet': 'Wiring Harness', 'pg-boards': 'Boards', 'pg-connlist': 'Connectors', 'pg-power': 'Power' };
+      const labels = { 'pg-conn': 'Connector', 'pg-add': 'Add system', 'pg-splice': 'Splice', 'pg-sheet': 'Wiring Harness', 'pg-boards': 'Boards', 'pg-connlist': 'Connectors', 'pg-power': 'Power', 'pg-history': 'History' };
       bc.appendChild(btn(labels[pageId] || pageId, true, null));
     }
   }
@@ -653,7 +658,7 @@ function addTopbarSyncButton() {
   b.textContent = '↻ Sync';
   b.style.cssText = 'margin-right:6px;min-width:72px;display:' +
     ((currentPage === 'pg-canvas' || currentPage === 'pg-home') ? '' : 'none');
-  b.onclick = syncFromTopbar;
+  b.onclick = () => syncFromTopbar();
   if (pushBtn && pushBtn.parentNode) pushBtn.parentNode.insertBefore(b, pushBtn);
   else wrap.insertBefore(b, wrap.firstChild);
   // The home page header has its own older Sync button; the top-bar pair now

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RocketWire</title>
-  <link rel="stylesheet" href="css/styles.css?v=1790381500">
+  <link rel="stylesheet" href="css/styles.css?v=1790381600">
   <link rel="stylesheet" href="css/folders.css">
 </head>
 <body>
@@ -17,6 +17,7 @@
     <a class="btn btn-gh btn-sm" href="https://confluence.cornell.edu/spaces/crt/pages/727351319/RocketWire" target="_blank" rel="noopener noreferrer">Help</a>
     <div id="push-wrap" style="display:none">
       <button id="push-btn" class="btn btn-red btn-sm" onclick="pushChanges()">Push</button>
+      <button id="history-btn" class="btn btn-ol btn-sm" style="margin-left:6px;display:none" onclick="openHistory()">History</button>
     </div>
     <div id="area-login"><button class="btn btn-ol" onclick="openM('m-login')">Log in</button></div>
     <div id="area-user" style="display:none;align-items:center;gap:8px">
@@ -129,6 +130,11 @@
 <!-- POWER SHEET -->
 <div class="page" id="pg-power">
   <div id="power-body"></div>
+</div>
+
+<!-- VERSION HISTORY -->
+<div class="page" id="pg-history">
+  <div id="history-body"></div>
 </div>
 
 <!-- CONNECTOR PAGE -->
@@ -261,6 +267,23 @@
     <div class="mbtns"><button class="btn btn-gh" onclick="closeM('m-move')">Cancel</button><button class="btn btn-red" onclick="doMove()">Move</button></div>
   </div>
 </div>
+<div class="mbg" id="m-push" style="display:none">
+  <div class="modal"><h2>Push changes</h2><div class="msub" id="push-what"></div>
+    <div class="mf"><label>What did you change?</label><input id="push-msg" maxlength="200" autocomplete="off" placeholder="e.g. Added SV2 wiring" onkeydown="if(event.key==='Enter')confirmPush();if(event.key==='Escape')closeM('m-push')">
+      <div class="errmsg" id="push-err">Type a short message first.</div></div>
+    <div class="mbtns"><button class="btn btn-gh" onclick="closeM('m-push')">Cancel push</button><button class="btn btn-red" onclick="confirmPush()">Push</button></div>
+  </div>
+</div>
+<div class="mbg" id="m-sync" style="display:none">
+  <div class="modal"><h2>Sync from the cloud?</h2><div class="m-text" id="sync-text"></div>
+    <div class="mbtns"><button class="btn btn-gh" onclick="closeM('m-sync')">Cancel</button><button class="btn btn-red" id="sync-go" onclick="confirmSync()">Sync</button></div>
+  </div>
+</div>
+<div class="mbg" id="m-revert" style="display:none">
+  <div class="modal"><h2>Revert to this version?</h2><div class="m-text" id="revert-text"></div>
+    <div class="mbtns"><button class="btn btn-gh" onclick="closeM('m-revert')">Cancel</button><button class="btn btn-red" onclick="confirmRevert()">Revert</button></div>
+  </div>
+</div>
 <div class="mbg" id="m-wirecur" style="display:none">
   <div class="modal"><h2>Wire current</h2><div class="msub">Current this wire carries.</div>
     <div class="mf"><label>Current (A)</label><input id="wc-val" type="number" min="0.01" step="0.1" placeholder="e.g. 5" onkeydown="if(event.key==='Enter')saveWireCur()"></div>
@@ -357,9 +380,9 @@
   <script src="js/current-link.js?v=1790381200"></script>
   <script src="js/state.js?v=1790380042"></script>
   <script src="js/project-sync.js?v=1790380042"></script>
-  <script src="js/storage.js?v=1790381300"></script>
+  <script src="js/storage.js?v=1790381600"></script>
   <script src="js/undo.js?v=1790381200"></script>
-  <script src="js/pages/home.js?v=1790381500"></script>
+  <script src="js/pages/home.js?v=1790381600"></script>
   <script src="js/folders.js?v=1790380042"></script>
   <script src="js/canvas/routing.js?v=1790380700"></script>
   <script src="js/canvas/draw.js?v=1790381000"></script>
@@ -376,5 +399,6 @@
   <script src="js/pages/harness.js?v=1790381200"></script>
   <script src="js/history-nav.js?v=1790380042"></script>
   <script src="js/export.js?v=1790380042"></script>
+  <script src="js/pages/history.js?v=1790381600"></script>
 </body>
 </html>

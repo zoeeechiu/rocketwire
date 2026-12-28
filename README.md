@@ -35,6 +35,7 @@ It walks through everything a new team needs, and keeps your accounts and data c
 1. Get your own copy of the code
 2. Create a Supabase project
 3. Create the `projects` table and row-level security policies
+   - Then run [sql/version-history.sql](sql/version-history.sql) in the Supabase SQL Editor to turn on the History page
 4. Point the code at your project (`js/supabase.js`)
 5. Create the shared team account and log in
 6. Host the site (GitHub Pages or similar)

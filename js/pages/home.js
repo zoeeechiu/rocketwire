@@ -122,12 +122,13 @@ function showProjMenu(x,y,id){
     {label:'Move to…',icon:'➡️',fn:()=>reqAuth(()=>openMove('project',id))},
     {divider:true},
     {label:'Delete project',icon:'🗑',danger:true,fn:()=>reqAuth(async()=>{
-      if(!confirm(`Delete "${p.name}"?`))return;
+      if(!confirm(`Delete "${p.name}"? Its push history is deleted too.`))return;
       ST.projects=ST.projects.filter(x=>x.id!==id);
       try{localStorage.setItem('rw3',JSON.stringify(ST));}catch(e){}
       renderHome(homeSearchValue());notify('Deleted');
       // Delete from Supabase so it disappears for all users
       if(sbUser){
+        deleteHistory(id);
         try{await sb.from('projects').delete().eq('id',id);}catch(e){console.warn('Cloud delete failed:',e);}
       }
     })}
