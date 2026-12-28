@@ -194,3 +194,4 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .syp-open{width:100%;margin-top:2px;background:#c0392b;color:#fff;border-color:#c0392b}
 .syp-open:hover{background:#a93226;color:#fff}
 .syp-power{font-size:14px;font-weight:700;color:#1a1a2e;padding:2px 0}
+.syp-notes{font-family:inherit;line-height:1.45;min-height:90px;resize:vertical;display:block}

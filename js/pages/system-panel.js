@@ -46,6 +46,7 @@ function syncSysPanel(){
   document.getElementById('syp-url').value=sys.datasheet||'';
   document.getElementById('syp-volt').value=sys.voltage||'';
   document.getElementById('syp-amp').value=sys.maxCurrent||'';
+  document.getElementById('syp-notes').value=sys.notes||'';
   updateDatasheetBtn();updateSysPower();
 }
 function sysSet(field,val){
@@ -96,7 +97,7 @@ function copySystem(sys){
   const sc=scope();if(!sc)return;
   const n={id:'s'+Date.now(),name:sys.name+' (copy)',x:sys.x+sys.w+BOX_GAP+12,y:sys.y,
     w:sys.w,h:sys.h,systems:[],connectors:[],wires:[],splices:[]};
-  ['partNumber','datasheet','voltage','maxCurrent'].forEach(k=>{if(sys[k])n[k]=sys[k];});
+  ['partNumber','datasheet','voltage','maxCurrent','notes'].forEach(k=>{if(sys[k])n[k]=sys[k];});
   n.w=Math.max(n.w,140,n.name.length*8+20);
   sc.systems.push(n);
   settleAllBoxes(sc);
