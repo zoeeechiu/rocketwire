@@ -12,6 +12,7 @@ function redraw(){
   ctx.restore();
 
   const sc=scope();if(!sc)return;
+  if(selSysId)syncSysPanel();
   updateViewBtn();
   if(viewMode==='schematic'){drawSchematic(sc);return;}
   // Size each box to its connectors (grow or shrink, never below default),
@@ -321,6 +322,9 @@ function redraw(){
     else ctx.rect(sp.x,sp.y,sw,sh);
     ctx.fill();ctx.shadowColor='transparent';
     ctx.strokeStyle='#334155';ctx.lineWidth=1.5*cam.scale;ctx.stroke();
+    if(sys.id===selSysId){ // selected: bold red border
+      ctx.strokeStyle='#c0392b';ctx.lineWidth=3*cam.scale;ctx.stroke();
+    }
     // Name
     ctx.fillStyle='#1a1a2e';
     ctx.font=`500 ${13*cam.scale}px -apple-system,sans-serif`;

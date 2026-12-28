@@ -186,3 +186,11 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 .cn-qty{font-size:14px;font-weight:700;color:#1a1a2e}
 .cn-row .hx-txt{white-space:normal}
 .cn-on{font-size:12px;line-height:1.35;color:#666;white-space:normal;overflow-wrap:anywhere}
+
+/* SYSTEM DETAILS PANEL */
+.syp-name{font-size:15px;font-weight:700;color:#1a1a2e;padding-bottom:10px;border-bottom:2px solid #c0392b;word-break:break-word}
+.syp .rp-sec .inp{width:100%;margin-bottom:6px}
+.syp .rp-sec .sl{display:block;margin-top:4px}
+.syp-open{width:100%;margin-top:2px;background:#c0392b;color:#fff;border-color:#c0392b}
+.syp-open:hover{background:#a93226;color:#fff}
+.syp-power{font-size:14px;font-weight:700;color:#1a1a2e;padding:2px 0}

@@ -182,12 +182,13 @@ function onMD(e){
       } else {
         const sys=hitSys(w.x,w.y);
         if(sys){
+          selectSys(sys);
           if(!ST.isLoggedIn){reqAuth(()=>{});return;}
           drag={on:true,target:sys,isSplice:false,isWire:false,ox:w.x-sys.x,oy:w.y-sys.y};cv.style.cursor='grabbing';
         } else {
           // Empty space — plain click-drag pans the camera (no login/auth
           // needed since panning doesn't modify project data).
-          panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};
+          panSt={on:true,empty:true,sx,sy,cx:cam.x,cy:cam.y};
           cv.style.cursor='grabbing';
         }
       }
@@ -259,7 +260,11 @@ function onMM(e){
     redraw();
   }
 }
-function onMU(){if(drag.on||panSt.on)save();drag={on:false};panSt={on:false};cv.style.cursor='default';}
+function onMU(){
+  // A click on empty canvas (no real panning) unselects the system
+  if(panSt.empty&&Math.hypot(cam.x-panSt.cx,cam.y-panSt.cy)<4)clearSysSel();
+  if(drag.on||panSt.on)save();drag={on:false};panSt={on:false};cv.style.cursor='default';
+}
 function onWheel(e){
   e.preventDefault();
   const r=cv.getBoundingClientRect();
@@ -317,7 +322,7 @@ function renameSystem(sys){
   if(name===null)return; // cancelled
   const trimmed=name.trim();
   if(!trimmed){notify('Name cannot be empty','err');return;}
-  sys.name=trimmed;
+  sys.name=trimmed;_panelSysId=null;
   // Keep the box wide enough for the new label (same sizing rule used on creation)
   sys.w=Math.max(140,trimmed.length*8+20);
   // If we're currently inside this system's subsystem view, refresh the
@@ -392,6 +397,7 @@ function onCtx(e){
       {header:sys.name},
       {label:'Enter subsystem view',icon:'🔍',fn:()=>enterSubsystem(sys)},
       {label:'Rename system',icon:'✏️',fn:()=>reqAuth(()=>renameSystem(sys))},
+      {label:'Copy system',icon:'📄',fn:()=>reqAuth(()=>copySystem(sys))},
       {label:'Add connector',icon:'🔌',fn:()=>reqAuth(()=>{
         const num=sc.connectors.length+1;
         const cid='c'+Date.now();
@@ -418,4 +424,6 @@ function onCtx(e){
       })}
     ]);return;
   }
+  // Right-click on empty canvas: drop the selection → original panel returns
+  hideCtx();clearSysSel();
 }
