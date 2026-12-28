@@ -3,7 +3,7 @@
 //  • click a system       → selected (details panel), as before
 //  • click a connector    → selected, stays enlarged
 //  • Shift + drag         → selects everything inside the rectangle
-//  • Ctrl/Cmd+C, Ctrl/Cmd+V
+//  • Ctrl/Cmd+C, Ctrl/Cmd+V, Delete
 // The clipboard is kept in localStorage, so it also works in other projects
 // and in every RocketWire window open in the same browser.
 // ═══════════════════════════════════════════════════════
@@ -201,18 +201,51 @@ function pasteClip(){
     (skipped?` · ${skipped} connector${skipped>1?'s':''} left out (their system wasn’t copied)`:''),skipped?'warn':'ok');
 }
 
-// ── KEYS ── Ctrl works on a Mac too, as well as Cmd
+// ── DELETE ── (Delete key and the right-click menu)
+// Removes systems with their connectors, single connectors, and every wire
+// attached to any of them. Always asks first.
+function deleteItems(sysIds,connIds){
+  const sc=scope();if(!sc)return;
+  if(!ST.isLoggedIn){reqAuth(()=>deleteItems(sysIds,connIds));return;}
+  const systems=sc.systems.filter(s=>sysIds.has(s.id));
+  const conns=sc.connectors.filter(c=>connIds.has(c.id)||(c.systemId&&sysIds.has(c.systemId)));
+  if(!systems.length&&!conns.length)return;
+  const cs=new Set(conns.map(c=>c.id));
+  const wires=sc.wires.filter(w=>cs.has(w.fromConn)||cs.has(w.toConn));
+  const one=systems.length===1&&![...connIds].some(id=>sc.connectors.find(c=>c.id===id&&c.systemId!==systems[0].id))?`"${systems[0].name}"`
+    :!systems.length&&conns.length===1?`${conns[0].isSplice?'splice':'connector'} #${conns[0].num}`:'';
+  const what=clipText({systems:one?[]:systems,connectors:one&&!systems.length?[]:conns,wires});
+  if(!confirm(one?`Delete ${one}?`+(what?`\n\nThis also deletes: ${what}.`:''):`Delete ${what}?`))return;
+  const gone=[...systems,...conns,...wires].map(o=>o.id);
+  removeWhere(sc.systems,s=>sysIds.has(s.id));
+  removeWhere(sc.connectors,c=>cs.has(c.id));
+  removeWhere(sc.wires,w=>wires.includes(w));
+  markDeleted(gone);
+  hoverConnId=null;clearSysSel();
+  save();
+  if(!sc.systems.length)fitView(); // shows the "no systems yet" hint
+  redraw();notify('Deleted');
+}
+
+// ── KEYS ── Ctrl works on a Mac too, as well as Cmd. The Mac "delete" key is
+// Backspace to the browser.
 document.addEventListener('keydown',e=>{
-  if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey)return;
-  const k=e.key.toLowerCase();
-  if((k!=='c'&&k!=='v')||currentPage!=='pg-canvas')return;
+  if(currentPage!=='pg-canvas'||e.shiftKey||e.altKey)return;
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  const act=mod&&k==='c'?'copy':mod&&k==='v'?'paste':!mod&&(k==='delete'||k==='backspace')?'delete':'';
+  if(!act)return;
   // Typing in a box, copying highlighted text, or a dialog is open: leave it alone
   const t=document.activeElement;
   if(t&&(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&t.type!=='checkbox')))return;
-  if(k==='c'&&String(window.getSelection()))return;
+  if(act==='copy'&&String(window.getSelection()))return;
   if([...document.querySelectorAll('.mbg')].some(m=>m.style.display!=='none'))return;
   if(drag.on)return;
   e.preventDefault();
+  if(act==='delete'){
+    if(!e.repeat&&viewMode!=='schematic')
+      deleteItems(new Set(selSys()?[selSysId]:selSet.sys),new Set(selSet.conn));
+    return;
+  }
   if(viewMode==='schematic'){notify('Copy and paste work in Harness View','warn');return;}
-  if(k==='c')copySelection();else if(!e.repeat)pasteClip();
+  if(act==='copy')copySelection();else if(!e.repeat)pasteClip();
 });

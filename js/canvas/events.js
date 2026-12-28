@@ -421,13 +421,7 @@ function onCtx(e){
       })});
     });
     items.push({divider:true});
-    items.push({label:'Delete connector',icon:'🗑',danger:true,fn:()=>reqAuth(()=>{
-      const wireIds=sc.wires.filter(x=>x.fromConn===conn.id||x.toConn===conn.id).map(w=>w.id);
-      removeWhere(sc.connectors,c=>c.id===conn.id);
-      removeWhere(sc.wires,x=>x.fromConn===conn.id||x.toConn===conn.id);
-      markDeleted([conn.id,...wireIds]);
-      save();redraw();notify('Connector deleted');
-    })});
+    items.push({label:'Delete connector',icon:'🗑',danger:true,fn:()=>deleteItems(new Set(),new Set([conn.id]))});
     showCtx(e.clientX,e.clientY,items);return;
   }
   if(wire){
@@ -463,16 +457,7 @@ function onCtx(e){
       })},
       ...(clip&&clip.connectors.length&&!clip.systems.length?[{label:clip.connectors.length>1?`Paste ${clip.connectors.length} connectors`:'Paste connector',icon:'📋',fn:()=>{selectSys(sys);pasteClip();}}]:[]),
       {divider:true},
-      {label:'Delete system',icon:'🗑',danger:true,fn:()=>reqAuth(()=>{
-        if(!confirm(`Delete "${sys.name}"?`))return;
-        const connIds=sc.connectors.filter(c=>c.systemId===sys.id).map(c=>c.id);
-        const wireIds=sc.wires.filter(w=>connIds.includes(w.fromConn)||connIds.includes(w.toConn)).map(w=>w.id);
-        removeWhere(sc.systems,s=>s.id===sys.id);
-        removeWhere(sc.connectors,c=>c.systemId===sys.id);
-        removeWhere(sc.wires,w=>connIds.includes(w.fromConn)||connIds.includes(w.toConn));
-        markDeleted([sys.id,...connIds,...wireIds]);
-        save();redraw();notify('System deleted');
-      })}
+      {label:'Delete system',icon:'🗑',danger:true,fn:()=>deleteItems(new Set([sys.id]),new Set())}
     ]);return;
   }
   // Right-click on empty canvas: drop the selection → original panel returns
