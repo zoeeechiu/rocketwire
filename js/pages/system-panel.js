@@ -17,12 +17,14 @@ function commitSysInput(){
   if(a&&a.closest&&a.closest('#syp'))a.blur();
 }
 function selectSys(sys){
-  if(selSysId===sys.id)return;
+  const had=clearSelSet();
+  if(selSysId===sys.id){if(had)redraw();return;}
   commitSysInput();
   selSysId=sys.id;syncSysPanel();redraw();
 }
 function clearSysSel(){
-  if(!selSysId)return;
+  const had=clearSelSet();
+  if(!selSysId){if(had)redraw();return;}
   commitSysInput();
   selSysId=null;syncSysPanel();redraw();
 }
@@ -115,7 +117,7 @@ function copySystem(sys){
   save();selSysId=null;selectSys(n);redraw();notify('System copied','ok');
 }
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&selSysId&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))clearSysSel();
+  if(e.key==='Escape'&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))clearSysSel();
 });
 
 // ── RESIZE HANDLE ──

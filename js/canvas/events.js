@@ -171,8 +171,17 @@ function onMD(e){
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
   const w=s2w(sx,sy);
   if(e.button===1||(e.button===0&&e.altKey)){panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing';return;}
+  if(e.button===0&&e.shiftKey){ // rectangle select (clipboard.js)
+    e.preventDefault(); // no text highlighting
+    document.activeElement?.blur?.();window.getSelection()?.removeAllRanges();
+    if(!scope())return;
+    clearSysSel();
+    drag={on:true,isMarquee:true,from:w,pos:w};cv.style.cursor='crosshair';
+    return;
+  }
   if(e.button===0){
     const conn=hitConn(w.x,w.y);
+    if(conn)selectConn(conn);
     if(conn&&conn.isSplice&&!conn.systemId){
       if(!ST.isLoggedIn){reqAuth(()=>{});return;}
       drag={on:true,target:conn,isSplice:true,isWire:false,ox:w.x-(conn.x||0),oy:w.y-(conn.y||0)};
@@ -180,12 +189,6 @@ function onMD(e){
     } else if(conn&&conn.systemId){
       if(!ST.isLoggedIn){reqAuth(()=>{});return;}
       // Drag any system connector dot — pins it to closest edge and slides along it
-      if(!conn._pinnedEdge){
-        // Auto-pin to current edge on first drag
-        const sc2=scope();
-        const sys2=sc2?.systems.find(s=>s.id===conn.systemId);
-        if(sys2)conn._pinnedEdge=bestEdgeForConn(conn,sys2,sc2)||'right';
-      }
       drag={on:true,target:conn,isSplice:false,isWire:false,isConnDot:true,ox:w.x,oy:w.y};
       cv.style.cursor='grabbing';
     } else if(!conn){
@@ -236,6 +239,9 @@ function onMM(e){
     const hid=hc?hc.id:null;
     if(hid!==hoverConnId){hoverConnId=hid;redraw();}
   }
+  if(drag.isMarquee){
+    drag.pos=s2w(sx,sy);marqueeSelect(scope());redraw();return;
+  }
   if(drag.on&&drag.target){
     const w=s2w(sx,sy);
     if(drag.isSplice){
@@ -250,6 +256,12 @@ function onMM(e){
       const conn2=drag.target;
       const sc2=scope();
       const sys2=sc2?.systems.find(s=>s.id===conn2.systemId);
+      // A plain click only selects: start moving after a few pixels
+      if(!drag.pos){
+        if(Math.hypot(w.x-drag.ox,w.y-drag.oy)*cam.scale<4)return;
+        // Auto-pin to the current edge on first drag
+        if(sys2&&!conn2._pinnedEdge)conn2._pinnedEdge=bestEdgeForConn(conn2,sys2,sc2)||'right';
+      }
       drag.pos=w;
       drag.dropSys=sc2?connDropTarget(conn2,w,sc2):null;
       if(sys2&&!drag.dropSys){
@@ -301,6 +313,7 @@ window.addEventListener('mouseup',e=>{
 function onMU(){
   // A click on empty canvas (no real panning) unselects the system
   if(panSt.empty&&Math.hypot(cam.x-panSt.cx,cam.y-panSt.cy)<4)clearSysSel();
+  if(drag.isMarquee){drag={on:false};cv.style.cursor='default';redraw();return;} // selecting changes nothing
   const d=drag,moved=d.on||panSt.on;
   drag={on:false};panSt={on:false};cv.style.cursor='default';
   if(d.on&&d.isConnDot){
@@ -375,7 +388,6 @@ function renameSystem(sys){
   if(liveEntry)liveEntry.label=trimmed;
   save();redraw();buildBC(currentPage);notify('System renamed','ok');
 }
-let connClipboard=null;
 function onCtx(e){
   e.preventDefault();
   if(viewMode==='schematic')return;
@@ -396,7 +408,7 @@ function onCtx(e){
     } else {
       items.push({label:'Convert to splice',icon:'✂️',fn:()=>reqAuth(()=>openSplicePage(null,0,0,true,conn.id))});
     }
-    items.push({label:'Copy',icon:'📋',fn:()=>{connClipboard=JSON.parse(JSON.stringify(conn));notify('Connector copied');}});
+    items.push({label:'Copy',icon:'📋',fn:()=>{copyConnectors([conn]);}});
     // Allow user to pin the connector to a specific edge
     const curEdge=conn._pinnedEdge||conn._edge||'auto';
     items.push({divider:true});
@@ -437,6 +449,7 @@ function onCtx(e){
     ]);return;
   }
   if(sys){
+    const clip=readClip();
     showCtx(e.clientX,e.clientY,[
       {header:sys.name},
       {label:'Enter subsystem view',icon:'🔍',fn:()=>enterSubsystem(sys)},
@@ -448,13 +461,7 @@ function onCtx(e){
         sc.connectors.push({id:cid,systemId:sys.id,type:'Amphenol 9-35',customName:'',pins:6,channels:Array(6).fill(''),colors:Array(6).fill('red'),num});
         save();redraw();activeConnId=cid;goPage('pg-conn');notify('Connector added');
       })},
-      ...(connClipboard?[{label:'Paste connector',icon:'📋',fn:()=>reqAuth(()=>{
-        const cid='c'+Date.now();
-        const copy=JSON.parse(JSON.stringify(connClipboard));
-        delete copy._edge;delete copy._pinnedEdge;
-        sc.connectors.push({...copy,id:cid,systemId:sys.id,num:sc.connectors.length+1});
-        save();redraw();notify('Connector pasted');
-      })}]:[]),
+      ...(clip&&clip.connectors.length&&!clip.systems.length?[{label:clip.connectors.length>1?`Paste ${clip.connectors.length} connectors`:'Paste connector',icon:'📋',fn:()=>{selectSys(sys);pasteClip();}}]:[]),
       {divider:true},
       {label:'Delete system',icon:'🗑',danger:true,fn:()=>reqAuth(()=>{
         if(!confirm(`Delete "${sys.name}"?`))return;

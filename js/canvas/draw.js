@@ -322,7 +322,7 @@ function redraw(){
     else ctx.rect(sp.x,sp.y,sw,sh);
     ctx.fill();ctx.shadowColor='transparent';
     ctx.strokeStyle='#334155';ctx.lineWidth=1.5*cam.scale;ctx.stroke();
-    if(sys.id===selSysId){ // selected: bold red border
+    if(isSysSelected(sys.id)){ // selected: bold red border
       ctx.strokeStyle='#c0392b';ctx.lineWidth=3*cam.scale;ctx.stroke();
     }
     // Name
@@ -337,12 +337,19 @@ function redraw(){
   });
 
   // ── DRAW ALL CONNECTORS ON TOP (after all system boxes, labels never blocked) ──
-  sc.connectors.filter(c=>!c.isSplice&&c.systemId&&c.id!==hoverConnId).forEach(conn=>{
-    drawConnectorDot(conn,sc,showCnum,showCtype);
+  // A clicked connector stays enlarged with its label, like on hover. With
+  // several selected they are only enlarged, so the labels don't pile up.
+  const picked=selSet.conn.size===1&&!drag.isMarquee?[...selSet.conn][0]:null;
+  const plain=c=>c.id!==hoverConnId&&c.id!==picked;
+  const size=c=>selSet.conn.has(c.id)?'big':false;
+  sc.connectors.filter(c=>!c.isSplice&&c.systemId&&plain(c)).forEach(conn=>{
+    drawConnectorDot(conn,sc,showCnum,showCtype,size(conn));
   });
-  sc.connectors.filter(c=>c.isSplice&&c.id!==hoverConnId).forEach(conn=>{
-    drawConnectorDot(conn,sc,showCnum,showCtype);
+  sc.connectors.filter(c=>c.isSplice&&plain(c)).forEach(conn=>{
+    drawConnectorDot(conn,sc,showCnum,showCtype,size(conn));
   });
+  const pick=picked!==hoverConnId&&sc.connectors.find(c=>c.id===picked);
+  if(pick)drawConnectorDot(pick,sc,showCnum,showCtype,true);
   // Hovered connector is drawn LAST so it sits on top of its neighbours
   const hov=sc.connectors.find(c=>c.id===hoverConnId);
   if(hov)drawConnectorDot(hov,sc,showCnum,showCtype,true);
@@ -354,12 +361,15 @@ function redraw(){
     ctx.strokeRect(tp.x-g,tp.y-g,t.w*cam.scale+2*g,t.h*cam.scale+2*g);
     ctx.restore();
   }
+  if(drag.isMarquee)drawMarquee();
 }
 
-function drawConnectorDot(conn,sc,showCnum,showCtype,hover){
+// size: true = enlarged with full label (hover / selected), 'big' = enlarged only
+function drawConnectorDot(conn,sc,showCnum,showCtype,size){
+  const hover=size===true;
   const ep=connEdgePos(conn);
   const sp=w2s(ep.x,ep.y);
-  const r=(hover?11:8)*cam.scale;
+  const r=(size?11:8)*cam.scale;
   ctx.save();
   ctx.beginPath();ctx.arc(sp.x,sp.y,r,0,Math.PI*2);
   ctx.fillStyle='#c0392b';ctx.fill();
