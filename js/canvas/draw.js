@@ -32,7 +32,9 @@ function redraw(){
     if(!cA||!cB)return;
     const eA=connEdgePos(cA),eB=connEdgePos(cB);
     const sA=w2s(eA.x,eA.y),sB=w2s(eB.x,eB.y);
-    let {c1,c2}=bezierCPs(sA.x,sA.y,eA.edge,sB.x,sB.y,eB.edge,wire,cam.scale);
+    // The curve is worked out in world units (as at 100%) and only then scaled
+    // to the screen, so it has exactly the same shape at every zoom level
+    let {c1,c2}=bezierCPs(eA.x,eA.y,eA.edge,eB.x,eB.y,eB.edge,wire,1);
     // If wire passes through a box, push control points outward until clear
     if(!wire.cpOx&&!wire.cpOy){
       const excSysIds=new Set([
@@ -41,24 +43,22 @@ function redraw(){
       ].filter(Boolean));
       const obstacles=sc.systems.filter(s=>!excSysIds.has(s.id));
       for(const box of obstacles){
-        // Convert box to screen space
-        const bsp=w2s(box.x,box.y);
-        const sbox={x:bsp.x,y:bsp.y,w:box.w*cam.scale,h:box.h*cam.scale};
-        if(bezierHitsBox(sA.x,sA.y,c1.x,c1.y,c2.x,c2.y,sB.x,sB.y,sbox)){
+        if(bezierHitsBox(eA.x,eA.y,c1.x,c1.y,c2.x,c2.y,eB.x,eB.y,box)){
           // Push c1 and c2 further out (increase distance by 40% increments, up to 4x)
-          const raw2=bezierCPs(sA.x,sA.y,eA.edge,sB.x,sB.y,eB.edge,{...wire,cpOx:0,cpOy:0},cam.scale);
+          const raw2=bezierCPs(eA.x,eA.y,eA.edge,eB.x,eB.y,eB.edge,{...wire,cpOx:0,cpOy:0},1);
           const ox1=c1.x-raw2.c1.x, oy1=c1.y-raw2.c1.y;
           const ox2=c2.x-raw2.c2.x, oy2=c2.y-raw2.c2.y;
           for(let boost=1.4;boost<=4;boost+=0.4){
             const tc1={x:raw2.c1.x+ox1*boost+(c1.x-raw2.c1.x)*(boost-1),y:raw2.c1.y+oy1*boost+(c1.y-raw2.c1.y)*(boost-1)};
             const tc2={x:raw2.c2.x+ox2*boost+(c2.x-raw2.c2.x)*(boost-1),y:raw2.c2.y+oy2*boost+(c2.y-raw2.c2.y)*(boost-1)};
-            if(!bezierHitsBox(sA.x,sA.y,tc1.x,tc1.y,tc2.x,tc2.y,sB.x,sB.y,sbox)){
+            if(!bezierHitsBox(eA.x,eA.y,tc1.x,tc1.y,tc2.x,tc2.y,eB.x,eB.y,box)){
               c1=tc1;c2=tc2;break;
             }
           }
         }
       }
     }
+    c1=w2s(c1.x,c1.y);c2=w2s(c2.x,c2.y);
     // wireChVis[wire.id] is a three-state override: undefined = follow the
     // global "All channel wires" checkbox, true/false = force show/hide
     // regardless of that checkbox. Using `||` here meant an explicit
@@ -265,12 +265,12 @@ function redraw(){
         if(ch){
           const lx=bpt(sA.x,c1.x+cpOx,c2.x+cpOx,sB.x,0.5);
           const ly=bpt(sA.y,c1.y+cpOy,c2.y+cpOy,sB.y,0.5);
-          const fs=15*cam.scale;
+          const fs=15; // drawn at 100% size and scaled as a whole
           ctx.font=`600 ${fs}px -apple-system,sans-serif`;
           const tw=ctx.measureText(ch).width+4;
           let labelAngle=tangAngle;
           if(labelAngle>Math.PI/2||labelAngle<-Math.PI/2)labelAngle+=Math.PI;
-          ctx.translate(lx,ly);ctx.rotate(labelAngle);
+          ctx.translate(lx,ly);ctx.rotate(labelAngle);ctx.scale(cam.scale,cam.scale);
           ctx.fillStyle='rgba(255,255,255,.9)';
           ctx.fillRect(-tw/2,-fs/2-1,tw,fs+2);
           ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';
@@ -369,7 +369,7 @@ function drawConnectorDot(conn,sc,showCnum,showCtype,size){
   const hover=size===true;
   const ep=connEdgePos(conn);
   const sp=w2s(ep.x,ep.y);
-  const r=(size?11:8)*cam.scale;
+  const k=cam.scale,r=(size?11:8)*k; // every size scales with the zoom
   ctx.save();
   ctx.beginPath();ctx.arc(sp.x,sp.y,r,0,Math.PI*2);
   ctx.fillStyle='#c0392b';ctx.fill();
@@ -395,15 +395,15 @@ function drawConnectorDot(conn,sc,showCnum,showCtype,size){
   if(showCname&&conn.name)line3=conn.name;
   if(line1||line2||line3){
     const lines=[line1,line2,line3].filter(Boolean);
-    const maxW=lines.reduce((m,l)=>{ctx.font=`700 ${fs}px -apple-system,sans-serif`;return Math.max(m,ctx.measureText(l).width);},0)+6;
-    const totalH=lines.length*(fs+2)+4;
+    const maxW=lines.reduce((m,l)=>{ctx.font=`700 ${fs}px -apple-system,sans-serif`;return Math.max(m,ctx.measureText(l).width);},0)+6*k;
+    const totalH=lines.length*(fs+2*k)+4*k;
     let bgX=lx,bgY=ly-totalH/2;
     if(edge==='left')bgX=lx-maxW;
     // Draw pill background
     // Solid white background so text is never obscured by wires
     ctx.fillStyle=hover?'#fff':'rgba(255,255,255,0.96)';ctx.beginPath();
-    if(ctx.roundRect)ctx.roundRect(bgX-2,bgY-1,maxW+4,totalH+2,4);
-    else ctx.rect(bgX-2,bgY-1,maxW+4,totalH+2);
+    if(ctx.roundRect)ctx.roundRect(bgX-2*k,bgY-k,maxW+4*k,totalH+2*k,4*k);
+    else ctx.rect(bgX-2*k,bgY-k,maxW+4*k,totalH+2*k);
     ctx.fill();
     // Subtle red tint border
     ctx.strokeStyle=hover?'#c0392b':'rgba(192,57,43,.25)';ctx.lineWidth=(hover?1.5:0.8)*cam.scale;ctx.stroke();
@@ -412,7 +412,7 @@ function drawConnectorDot(conn,sc,showCnum,showCtype,size){
       ctx.font=`700 ${fs}px -apple-system,sans-serif`;
       ctx.textAlign=edge==='left'?'right':'left';
       ctx.textBaseline='top';
-      ctx.fillText(ln,edge==='left'?lx:lx+2,bgY+2+i*(fs+2));
+      ctx.fillText(ln,edge==='left'?lx:lx+2*k,bgY+2*k+i*(fs+2*k));
     });
   }
   ctx.restore();
