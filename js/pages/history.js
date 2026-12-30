@@ -75,7 +75,7 @@ async function keepCloudCopy(projId){
   return cloud;
 }
 
-let _pushMessage='',_historyError=null;
+let _pushMessage='',_pushBy='',_historyError=null;
 function historyMissing(e){return !!e&&(e.code==='42P01'||e.code==='PGRST205'||/project_versions/.test(e.message||''));}
 // Called by pushChanges() in storage.js around each project upload. A history
 // problem never blocks the push itself; it is reported afterwards.
@@ -86,11 +86,12 @@ async function historyBeforePush(p){
 }
 async function historyAfterPush(p,before){
   if(isFolderIndexRow(p))return;
-  try{await addVersion(p,_pushMessage||'Push',diffVersions(before,p));}
+  try{await addVersion(p,_pushMessage||'Push',{...diffVersions(before,p),by:_pushBy});}
   catch(e){_historyError=e;console.warn('[RocketWire] history (after push):',e);}
 }
 
-// ── PUSH: ask for a message first ──
+// ── PUSH: ask for a message and initials first ──
+// Initials are stored inside `summary` (as `by`), so the table needs no new column
 const _pushNow=pushChanges;
 let _pushTarget;
 pushChanges=function(projId){
@@ -106,14 +107,25 @@ pushChanges=function(projId){
     ?(changed.length===1?`Upload “${changed[0].name}” to the cloud.`:`Upload ${changed.length} changed projects: ${changed.map(p=>p.name).join(', ')}.`)
     :'Upload your folder changes.';
   const m=document.getElementById('push-msg');m.value='';
-  document.getElementById('push-err').style.display='none';
+  document.getElementById('push-by').value='';
+  pushErr('push-err',false);pushErr('push-by-err',false);
   openM('m-push');m.focus();
 };
+function pushErr(id,on){document.getElementById(id).style.display=on?'block':'none';}
+// Checks one box; if it is empty, says so and puts the cursor in it
+function pushField(id,errId){
+  const el=document.getElementById(id),v=el.value.trim();
+  pushErr(errId,!v);
+  if(!v)el.focus();
+  return v;
+}
+// Enter in the message box moves on to the initials
+function pushMsgDone(){if(pushField('push-msg','push-err'))document.getElementById('push-by').focus();}
 async function confirmPush(){
-  const msg=document.getElementById('push-msg').value.trim();
-  if(!msg){document.getElementById('push-err').style.display='block';return;}
+  const msg=pushField('push-msg','push-err');if(!msg)return;
+  const by=pushField('push-by','push-by-err');if(!by)return;
   closeM('m-push');
-  _pushMessage=msg;_historyError=null;
+  _pushMessage=msg;_pushBy=by.toUpperCase();_historyError=null;
   await _pushNow(_pushTarget);
   if(_historyError)notify(historyMissing(_historyError)
     ?'Pushed, but not added to History: it isn’t set up yet. Open History to see how.'
@@ -192,7 +204,7 @@ async function renderHistory(){
     const same=v.hash===here;
     return `<div class="hs-item${i===0?' hs-now':''}"><div class="hs-card">
       <div class="hs-top"><div class="hs-msg">${harnessEsc(v.message)}</div>${i===0?'<span class="hs-pill">Latest</span>':''}</div>
-      <div class="hs-date">${versionDate(v.created_at)}</div>
+      <div class="hs-date">${versionDate(v.created_at)}${v.summary?.by?' · <b>'+harnessEsc(v.summary.by)+'</b>':''}</div>
       ${versionChangesHtml(v.summary)}
       <button class="btn btn-ol btn-sm hs-rev" ${same?'disabled title="This is what you have open now"':''} onclick="askRevert('${harnessEsc(v.id)}')">${same?'Current version':'Revert to this version'}</button>
     </div></div>`;}).join('')+'</div>');

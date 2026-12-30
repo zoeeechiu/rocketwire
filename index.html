@@ -269,8 +269,10 @@
 </div>
 <div class="mbg" id="m-push" style="display:none">
   <div class="modal"><h2>Push changes</h2><div class="msub" id="push-what"></div>
-    <div class="mf"><label>What did you change?</label><input id="push-msg" maxlength="200" autocomplete="off" placeholder="e.g. Added SV2 wiring" onkeydown="if(event.key==='Enter')confirmPush();if(event.key==='Escape')closeM('m-push')">
+    <div class="mf"><label>What did you change?</label><input id="push-msg" maxlength="200" autocomplete="off" placeholder="e.g. Added SV2 wiring" onkeydown="if(event.key==='Enter'){event.preventDefault();pushMsgDone();}if(event.key==='Escape')closeM('m-push')">
       <div class="errmsg" id="push-err">Type a short message first.</div></div>
+    <div class="mf"><label>Your initials</label><input id="push-by" maxlength="5" autocomplete="off" placeholder="e.g. AB" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPush();}if(event.key==='Escape')closeM('m-push')">
+      <div class="errmsg" id="push-by-err">Type your initials first.</div></div>
     <div class="mbtns"><button class="btn btn-gh" onclick="closeM('m-push')">Cancel push</button><button class="btn btn-red" onclick="confirmPush()">Push</button></div>
   </div>
 </div>
@@ -400,7 +402,7 @@
   <script src="js/pages/harness.js?v=1790381200"></script>
   <script src="js/history-nav.js?v=1790380042"></script>
   <script src="js/export.js?v=1790380042"></script>
-  <script src="js/pages/history.js?v=1790381600"></script>
+  <script src="js/pages/history.js?v=1790382200"></script>
   <script src="js/multi-window.js?v=1790381700"></script>
 </body>
 </html>
