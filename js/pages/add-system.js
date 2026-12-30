@@ -216,6 +216,7 @@ function commitAdd(){
   const newSys={id:sysId,name,x,y,w,h,systems:[],connectors:[],wires:[],splices:[]};
   if(sch)newSys.sch=sch;
   sc.systems.push(newSys);
+  revealSysId=sysId;
 
   if(addMode==='new'&&newConnTemp){
     const isBundle=newConnTemp.type==='Bundle';

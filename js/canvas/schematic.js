@@ -433,7 +433,7 @@ function schSettle(L){
 function viewBoxes(sc){
   if(viewMode==='schematic'){
     const L=schBuildLayout(sc);
-    return L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h}));
+    return L.boxes.map(b=>({id:b.sys.id,x:b.x,y:b.y,w:b.w,h:b.h}));
   }
   return sc.systems;
 }
@@ -602,6 +602,7 @@ function updateViewBtn(){
   if(b)b.textContent=viewMode==='schematic'?'Harness View':'Schematic View';
 }
 function toggleView(){
+  rememberView();
   viewMode=viewMode==='schematic'?'harness':'schematic';
   hoverConnId=null;schLay=null;drag={on:false};panSt={on:false};
   updateViewBtn();

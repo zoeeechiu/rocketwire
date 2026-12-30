@@ -87,6 +87,7 @@ function openNewProj(){
 }
 function openProj(id){
   activeProjId=id;wireChVis={};
+  forgetViews(id); // opening a project starts with everything in view
   const p=ST.projects.find(x=>x.id===id);
   navStack=[{label:p.name,sysId:null,systems:p.systems,connectors:p.connectors,wires:p.wires,splices:p.splices||[]}];
   goPage('pg-canvas');
@@ -215,7 +216,42 @@ function initCanvas(){
   // Clear any boxes that overlap (older layouts) so none block another
   const filled=fillWireCurrents();
   if(settleAllBoxes(scope())||filled)save();
-  fitView();
+  openView();
+}
+
+// ── WHERE THE USER WAS LOOKING ──
+// Zoom and position are kept for each canvas (project, each system's inside,
+// and Harness / Schematic View separately), so coming back from a connector,
+// a system or a sheet doesn't zoom out. Lasts until the page is reloaded.
+const camViews=new Map();
+let camKey=null;      // the canvas `cam` belongs to; null = nothing worth keeping
+let revealSysId=null; // a system just added: make sure it is on screen
+function viewKey(){return JSON.stringify([activeProjId,viewMode,...navStack.slice(1).map(n=>n.sysId)]);}
+function rememberView(){if(camKey)camViews.set(camKey,{...cam});}
+function forgetViews(projId){
+  camKey=null;
+  [...camViews.keys()].forEach(k=>{if(JSON.parse(k)[0]===projId)camViews.delete(k);});
+}
+function openView(){
+  // navStack may already point at the new canvas; `cam` is still the old one's
+  rememberView();
+  const sc=scope(),key=viewKey(),v=camViews.get(key),reveal=revealSysId;
+  revealSysId=null;
+  if(!v||!sc||!sc.systems.length){fitView();return;}
+  cam={...v};camKey=key;
+  const boxes=viewBoxes(sc),cw=cv.clientWidth,ch=cv.clientHeight;
+  const b=reveal&&boxes.find(b=>b.id===reveal);
+  if(b){
+    // Slide just far enough to show it, without changing the zoom
+    const pad=40,p=w2s(b.x,b.y),w=b.w*cam.scale,h=b.h*cam.scale;
+    cam.x+=Math.max(pad,Math.min(p.x,cw-pad-w))-p.x;
+    cam.y+=Math.max(pad,Math.min(p.y,ch-pad-h))-p.y;
+  }
+  // Nothing left in that spot (e.g. it was deleted): show everything instead
+  const seen=boxes.some(b=>{const p=w2s(b.x,b.y);return p.x<cw&&p.y<ch&&p.x+b.w*cam.scale>0&&p.y+b.h*cam.scale>0;});
+  if(!seen){fitView();return;}
+  document.getElementById('empty-hint').style.display='none';
+  updateZL();redraw();
 }
 // Size the canvas backing store to the device's actual pixel density so
 // strokes/text/curves render crisp (not blurry) at any zoom level, while
@@ -245,7 +281,8 @@ function zoomBy(f){cam.scale=Math.min(3,Math.max(.1,cam.scale*f));updateZL();red
 function fitView(){
   const sc=scope();
   const hint=document.getElementById('empty-hint');
-  if(!sc||!sc.systems.length){cam={x:80,y:80,scale:1};updateZL();if(hint)hint.style.display='flex';redraw();return;}
+  camKey=sc&&sc.systems.length?viewKey():null;
+  if(!camKey){cam={x:80,y:80,scale:1};updateZL();if(hint)hint.style.display='flex';redraw();return;}
   if(hint)hint.style.display='none';
   let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
   viewBoxes(sc).forEach(s=>{minX=Math.min(minX,s.x);minY=Math.min(minY,s.y);maxX=Math.max(maxX,s.x+s.w);maxY=Math.max(maxY,s.y+s.h);});
