@@ -184,29 +184,70 @@ function resyncSpliceRelationships(conn, oldChannels, oldColors){
   });
 }
 
-// Propagate a just-saved connector's channel colors to every other connector
-// in the project that has a channel with the same name (same "net"),
-// so a net's color stays consistent everywhere it appears.
-function syncNetColors(conn){
-  if(!activeProjId||!conn||!conn.channels) return;
-  const proj=ST.projects.find(p=>p.id===activeProjId);
-  if(!proj) return;
-  const all=collectAllConnectors(proj);
-  conn.channels.forEach((name,i)=>{
-    const nm=(name||'').trim();
-    if(!nm) return;
-    const color=conn.colors[i]||'red';
-    all.forEach(other=>{
-      if(other===conn||!other.channels) return;
-      other.channels.forEach((oname,oi)=>{
-        if((oname||'').trim()===nm){
-          if(!other.colors)other.colors=[];
-          while(other.colors.length<=oi)other.colors.push('red');
-          other.colors[oi]=color;
-        }
-      });
+// Which pins are joined by one wire, as [pin on cA, pin on cB] pairs
+// (cA = fromConn, cB = toConn), matching how draw.js follows the channels.
+function wirePinPairs(wire,cA,cB){
+  const chA=cA.channels||[],chB=cB.channels||[],pairs=[];
+  if(wire.isBranch&&cA.isSplice&&cA.channelMap){
+    // Splice -> child: only the channels routed to this child
+    const claimed=new Set();
+    cA.channelMap.forEach((mappings,i)=>{
+      const m=(Array.isArray(mappings)?mappings:[mappings]).find(x=>x&&x.connId===cB.id);
+      const name=m&&(m.chName||chA[i]);
+      if(!name)return;
+      let k=chB.findIndex((n,j)=>n===name&&!claimed.has(j));
+      if(k<0)k=chB.indexOf(name);
+      if(k<0)return;
+      claimed.add(k);pairs.push([i,k]);
     });
+    return pairs;
+  }
+  if(cB.isSplice&&Array.isArray(cB.stemChannelMap)){
+    cB.stemChannelMap.forEach((stem,i)=>{if(stem!==null&&stem!==undefined)pairs.push([stem,i]);});
+    return pairs;
+  }
+  // Plain wire: match by name, 1st "GND" to 1st "GND" and so on. Extra pins
+  // on one side share the other side's last pin of that name.
+  const byName=ch=>{
+    const m=new Map();
+    ch.forEach((n,i)=>{const nm=(n||'').trim();if(nm)m.set(nm,[...(m.get(nm)||[]),i]);});
+    return m;
+  };
+  const b=byName(chB);
+  byName(chA).forEach((ia,nm)=>{
+    const ib=b.get(nm);if(!ib)return;
+    for(let j=0;j<Math.max(ia.length,ib.length);j++)
+      pairs.push([ia[Math.min(j,ia.length-1)],ib[Math.min(j,ib.length-1)]]);
   });
+  return pairs;
+}
+
+// Copy a just-saved connector's wire colors to the connector(s) it is wired
+// to, passing through splices. Connectors that merely use the same net name
+// elsewhere in the project are left alone.
+function syncWireColors(conn){
+  const sc=scope();if(!sc||!conn)return;
+  const visited=new Set([conn.id]),queue=[conn];
+  while(queue.length){
+    const c=queue.shift();
+    sc.wires.forEach(w=>{
+      if(w.fromConn!==c.id&&w.toConn!==c.id)return;
+      const fromHere=w.fromConn===c.id;
+      const other=sc.connectors.find(x=>x.id===(fromHere?w.toConn:w.fromConn));
+      if(!other||visited.has(other.id))return;
+      visited.add(other.id);
+      if(!other.colors)other.colors=[];
+      const done=new Set();
+      wirePinPairs(w,fromHere?c:other,fromHere?other:c).forEach(([a,b])=>{
+        const mine=fromHere?a:b,theirs=fromHere?b:a;
+        if(done.has(theirs))return;
+        done.add(theirs);
+        while(other.colors.length<=theirs)other.colors.push('red');
+        other.colors[theirs]=(c.colors&&c.colors[mine])||'red';
+      });
+      if(other.isSplice)queue.push(other);
+    });
+  }
 }
 
 // Pinout layouts

@@ -145,8 +145,8 @@ function redraw(){
       // index i are NOT necessarily the same net. Build the list by NAME
       // instead of merging position-for-position, so the same net at
       // different pin numbers on each connector renders as ONE wire
-      // segment, not two. Colors already stay in sync by name via
-      // syncNetColors, so either side's color for a given name is correct.
+      // segment, not two. syncWireColors keeps the colors of the two
+      // ends of a wire matched, so either side's color is correct.
       //
       // Match by NAME, but keep COUNT. A Map keyed by name collapses
       // duplicates, so two "24V" pins used to become one wire. Instead,

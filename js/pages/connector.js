@@ -597,12 +597,11 @@ function saveConn(){
     // connector's own channelMap if it IS a splice — routed to that channel
     // by name instead of the now-stale index.
     resyncSpliceRelationships(conn,oldChannels,oldColors);
-    // Any channel here that shares a name with a channel on another connector
-    // (same net, e.g. "GND") gets its color applied everywhere that net appears.
-    // Note: pin POSITION is intentionally never mirrored across connectors —
-    // the same net can (and often does) sit at a different pin number on
-    // each connector it appears on; only the name and color travel with it.
-    syncNetColors(conn);
+    // Both ends of a wire show the same color, so pass the colors on to the
+    // connector(s) wired to this one. Same-named nets elsewhere keep theirs.
+    // Pin POSITION is never mirrored: the same net can sit on a different pin
+    // at each end.
+    syncWireColors(conn);
   }
   draftConn=null;
   save();notify('Connector saved','ok');goPage('pg-canvas');
