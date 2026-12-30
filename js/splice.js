@@ -489,6 +489,33 @@ function renderSpSVG(){
   }
 }
 
+// Child connectors chosen on the splice page (each one once)
+function pickedChildren(n){
+  const ids=Array.from({length:n},(_,i)=>document.getElementById(`sp-child-conn-${i}`)?.value);
+  return [...new Set(ids.filter(Boolean))];
+}
+// Make the branch wires of a splice match its children. A wire to a child that
+// is still there is kept as it is, so it stays where it was dragged and keeps
+// its length and current. `isOld` picks the wires that may be reused or removed.
+function setBranchWires(sc,spliceId,childIds,isOld){
+  const old=new Map(),drop=new Set();
+  sc.wires.filter(isOld).forEach(w=>{
+    const child=w.fromConn===spliceId?w.toConn:w.fromConn;
+    if(childIds.includes(child)&&!old.has(child))old.set(child,w);else drop.add(w);
+  });
+  markDeleted([...drop].map(w=>w.id));
+  removeWhere(sc.wires,w=>drop.has(w));
+  childIds.forEach((id,i)=>{
+    const w=old.get(id);
+    if(w){
+      // Turned round: its two Schematic View ends swap places as well
+      if(w.fromConn!==spliceId&&w.sch?.ends)w.sch={...w.sch,ends:[w.sch.ends[1],w.sch.ends[0]]};
+      w.fromConn=spliceId;w.toConn=id;w.isBranch=true;
+    }
+    else sc.wires.push({id:'w'+(Date.now()+i+1),fromConn:spliceId,toConn:id,length:null,isBranch:true});
+  });
+}
+
 function commitSplice(){
   if(!ST.isLoggedIn){reqAuth(commitSplice);return;}
   const sc=scope();
@@ -511,22 +538,10 @@ function commitSplice(){
         if(Array.isArray(mappings)?mappings.some(m=>m&&m.connId):false)usedSet.add(chIdx);
       });
       spliceConn.usedChannelIndices=[...usedSet];
-      // Remove old branch wires only, keep stem wire intact
-      const oldBranchIds=sc.wires.filter(w=>w.fromConn===spliceState.spliceConnId&&w.isBranch).map(w=>w.id);
-      removeWhere(sc.wires,w=>w.fromConn===spliceState.spliceConnId&&w.isBranch);
-      markDeleted(oldBranchIds);
       // Update stem wire usedChannelIndices
       const stemWire=sc.wires.find(w=>w.toConn===spliceState.spliceConnId||w.spliceConnId===spliceState.spliceConnId);
       if(stemWire)stemWire.usedChannelIndices=[...usedSet];
-      // Add updated branch wires
-      const added=new Set();
-      for(let i=0;i<nChildren;i++){
-        const cconn=document.getElementById(`sp-child-conn-${i}`);
-        if(cconn?.value&&!added.has(cconn.value)){
-          added.add(cconn.value);
-          sc.wires.push({id:'w'+(Date.now()+i+1),fromConn:spliceState.spliceConnId,toConn:cconn.value,length:null,isBranch:true});
-        }
-      }
+      setBranchWires(sc,spliceState.spliceConnId,pickedChildren(nChildren),w=>w.fromConn===spliceState.spliceConnId&&w.isBranch);
       spChMappings=[];
       save();notify('Splice updated','ok');
       goPage('pg-canvas');
@@ -536,19 +551,8 @@ function commitSplice(){
     fromConn.isSplice=true;
     fromConn.channelMap=channelMap;
     fromConn.stemFromId=fromId;
-    // Remove the existing point-to-point wire on this connector
-    const oldWireIds=sc.wires.filter(w=>w.fromConn===fromId||w.toConn===fromId).map(w=>w.id);
-    removeWhere(sc.wires,w=>w.fromConn===fromId||w.toConn===fromId);
-    markDeleted(oldWireIds);
-    // Add branch wires from this connector to each child
-    const added=new Set();
-    for(let i=0;i<nChildren;i++){
-      const cconn=document.getElementById(`sp-child-conn-${i}`);
-      if(cconn?.value&&!added.has(cconn.value)){
-        added.add(cconn.value);
-        sc.wires.push({id:'w'+(Date.now()+i+1),fromConn:fromId,toConn:cconn.value,length:null,isBranch:true});
-      }
-    }
+    // Its point-to-point wire becomes a branch wire, or goes if no longer used
+    setBranchWires(sc,fromId,pickedChildren(nChildren),w=>w.fromConn===fromId||w.toConn===fromId);
     spChMappings=[];
     save();notify('Connector converted to splice','ok');
     goPage('pg-canvas');
