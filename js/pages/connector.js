@@ -458,7 +458,7 @@ function matedConnector(conn){
 }
 function matedName(other){
   const sc=scope();
-  if(other.isSplice)return 'Splice #'+other.num;
+  if(other.isSplice&&!other.systemId)return 'Splice #'+other.num;
   return sc.systems.find(s=>s.id===other.systemId)?.name||('connector #'+other.num);
 }
 function renderMirrorBtn(conn){
@@ -467,6 +467,17 @@ function renderMirrorBtn(conn){
   if(!other){b.style.display='none';return;}
   b.style.display='block';
   b.textContent='Mirror to '+matedName(other);
+}
+// "Convert to splice" marks a system's connector as a splice for good, even
+// when it only has one wire (one child, or the others were deleted since).
+// With one wire or none it is an ordinary connector, so make it one again.
+function unspliceIfPlain(conn){
+  const sc=scope();
+  if(!sc||!conn||!conn.isSplice||!conn.systemId)return;
+  const ws=sc.wires.filter(w=>w.fromConn===conn.id||w.toConn===conn.id);
+  if(ws.length>1)return;
+  ['isSplice','channelMap','stemFromId','stemChannelMap','usedChannelIndices'].forEach(k=>delete conn[k]);
+  ws.forEach(w=>{if(w.fromConn===conn.id)delete w.isBranch;});
 }
 // Copy this connector's CURRENT (unsaved) pinout + net names onto the mated
 // connector. Only runs when the button is pressed; gender is left alone.
@@ -477,7 +488,9 @@ function mirrorToOther(){
   if(!conn||!draftConn)return;
   const other=matedConnector(conn);
   if(!other)return;
+  unspliceIfPlain(other);
   if(other.isSplice){notify('Splice connectors can’t be mirrored — edit the splice instead','err');return;}
+  unspliceIfPlain(conn);
   const oldCh=[...(other.channels||[])],oldCol=[...(other.colors||[])];
   const b=bundleOf(draftConn);
   setBundle(other,b?mateBundle(b,bundleOf(other)):null);
@@ -520,6 +533,7 @@ function connectToExisting(){
   const existing=sc.wires.find(w=>(w.fromConn===conn.id||w.toConn===conn.id));
   if(existing){if(msg){msg.textContent='This connector already has a wire. Delete it first.';msg.style.display='block';}return;}
   const other=sc.connectors.find(c=>c.id===connSel.value);
+  unspliceIfPlain(conn);unspliceIfPlain(other);
   sc.wires.push({id:'w'+Date.now(),fromConn:conn.id,toConn:connSel.value,length:null});
 
   if(other){
