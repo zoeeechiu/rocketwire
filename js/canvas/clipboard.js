@@ -2,7 +2,8 @@
 // SELECT, COPY, PASTE (Harness View)
 //  • click a system       → selected (details panel), as before
 //  • click a connector    → selected, stays enlarged
-//  • Shift + drag         → selects everything inside the rectangle
+//  • Shift                → select mode: clicks add / remove, dragging draws a
+//                           rectangle that adds everything inside it
 //  • Ctrl/Cmd+C, Ctrl/Cmd+V, Delete
 // The clipboard is kept in localStorage, so it also works in other projects
 // and in every RocketWire window open in the same browser.
@@ -17,6 +18,7 @@ function isSysSelected(id){return id===selSysId||selSet.sys.has(id);}
 function clearSelSet(){
   const had=selSet.sys.size+selSet.conn.size>0;
   selSet.sys.clear();selSet.conn.clear();
+  updateSelBadge();
   return had;
 }
 function selectConn(conn){
@@ -27,7 +29,73 @@ function selectConn(conn){
   redraw();
 }
 
-// ── SHIFT + DRAG RECTANGLE ──
+// ── SELECT MODE ──
+// Holding Shift turns it on until Shift is released. A quick tap on Shift keeps
+// it on until Shift or Esc is pressed.
+const TAP_MS=400;
+const selMode={on:false,held:false,used:false,t:0};
+function setSelMode(on){
+  selMode.on=on;
+  if(!on)selMode.held=false;
+  if(cv&&!drag.on&&!panSt.on)cv.style.cursor=on?'crosshair':'default';
+  updateSelBadge();
+}
+function updateSelBadge(){
+  const b=document.getElementById('sel-badge');if(!b)return;
+  b.style.display=selMode.on?'block':'none';
+  const n=selSet.sys.size+selSet.conn.size;
+  b.textContent=(n?n+' selected':'Select mode')+' · click items or drag a box'+(selMode.held?'':' · Esc to finish');
+}
+// Mouse pressed in select mode: a click or a rectangle, decided on release
+function startSelecting(w){
+  if(selMode.held)selMode.used=true;
+  // Keep what is already selected, including a system picked with a normal click
+  const base={sys:new Set(selSet.sys),conn:new Set(selSet.conn)},one=selSys();
+  if(one)base.sys.add(one.id);
+  clearSysSel();
+  base.sys.forEach(id=>selSet.sys.add(id));base.conn.forEach(id=>selSet.conn.add(id));
+  drag={on:true,isMarquee:true,from:w,pos:w,base};cv.style.cursor='crosshair';
+  updateSelBadge();redraw();
+}
+function finishSelecting(d){
+  if(!d.moved){ // a click: add the item, or take it out again
+    const c=hitConn(d.from.x,d.from.y),s=c?null:hitSys(d.from.x,d.from.y);
+    const set=c?selSet.conn:selSet.sys,it=c||s;
+    if(it&&!set.delete(it.id))set.add(it.id);
+  }
+  cv.style.cursor=selMode.on?'crosshair':'default';
+  updateSelBadge();redraw();
+}
+// Typing in a box, or a dialog is open: canvas shortcuts must stay out of it
+function canvasKeysBlocked(){
+  const t=document.activeElement;
+  return !!t&&(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&t.type!=='checkbox'))
+    ||[...document.querySelectorAll('.mbg')].some(m=>m.style.display!=='none');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Shift'){ // Shift is part of a shortcut such as Cmd+Shift+Z
+    if(selMode.held&&e.shiftKey){selMode.used=true;setSelMode(false);}
+    return;
+  }
+  if(e.repeat||currentPage!=='pg-canvas'||viewMode==='schematic'||drag.on||panSt.on)return;
+  if(e.ctrlKey||e.metaKey||e.altKey||canvasKeysBlocked())return;
+  if(selMode.on){setSelMode(false);return;} // second tap: done
+  Object.assign(selMode,{held:true,used:false,t:Date.now()});
+  setSelMode(true);
+});
+// First Esc ends select mode and keeps the selection; the next one clears it
+// (system-panel.js). Capture phase, so this runs before that handler.
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&selMode.on){e.stopImmediatePropagation();setSelMode(false);}
+},true);
+document.addEventListener('keyup',e=>{
+  if(e.key!=='Shift'||!selMode.held)return;
+  selMode.held=false;
+  setSelMode(!selMode.used&&Date.now()-selMode.t<TAP_MS);
+});
+window.addEventListener('blur',()=>{if(selMode.held)setSelMode(false);}); // the release would be missed
+
+// ── RECTANGLE ──
 function marqueeRect(){
   const a=drag.from,b=drag.pos;
   return{x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)};
@@ -36,8 +104,10 @@ function marqueeSelect(sc){
   const r=marqueeRect();
   const has=(x,y)=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
   selSet.sys.clear();selSet.conn.clear();
+  drag.base.sys.forEach(id=>selSet.sys.add(id));drag.base.conn.forEach(id=>selSet.conn.add(id));
   sc.systems.forEach(s=>{if(has(s.x,s.y)&&has(s.x+s.w,s.y+s.h))selSet.sys.add(s.id);});
   sc.connectors.forEach(c=>{const p=connEdgePos(c);if(has(p.x,p.y))selSet.conn.add(c.id);});
+  updateSelBadge();
 }
 function drawMarquee(){
   const r=marqueeRect(),p=w2s(r.x,r.y);
@@ -234,11 +304,8 @@ document.addEventListener('keydown',e=>{
   const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
   const act=mod&&k==='c'?'copy':mod&&k==='v'?'paste':!mod&&(k==='delete'||k==='backspace')?'delete':'';
   if(!act)return;
-  // Typing in a box, copying highlighted text, or a dialog is open: leave it alone
-  const t=document.activeElement;
-  if(t&&(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&t.type!=='checkbox')))return;
-  if(act==='copy'&&String(window.getSelection()))return;
-  if([...document.querySelectorAll('.mbg')].some(m=>m.style.display!=='none'))return;
+  if(canvasKeysBlocked())return;
+  if(act==='copy'&&String(window.getSelection()))return; // copying highlighted text
   if(drag.on)return;
   e.preventDefault();
   if(act==='delete'){

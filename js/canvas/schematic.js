@@ -602,6 +602,7 @@ function updateViewBtn(){
   if(b)b.textContent=viewMode==='schematic'?'Harness View':'Schematic View';
 }
 function toggleView(){
+  setSelMode(false);
   rememberView();
   viewMode=viewMode==='schematic'?'harness':'schematic';
   hoverConnId=null;schLay=null;drag={on:false};panSt={on:false};

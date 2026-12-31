@@ -131,6 +131,7 @@ html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFo
 #notif{position:fixed;bottom:18px;right:18px;background:#1a1a2e;color:#fff;padding:10px 16px;border-radius:9px;font-size:12px;z-index:600;opacity:0;transform:translateY(6px);transition:all .22s;pointer-events:none;max-width:300px}
 #notif.show{opacity:1;transform:none}
 #notif.ok{background:#0d7a5f}#notif.warn{background:#d4820a}#notif.err{background:#c0392b}
+#sel-badge{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;border-radius:16px;padding:6px 14px;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .empty-hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#ccc;pointer-events:none}
 .empty-hint .big{font-size:44px;margin-bottom:10px}
 .empty-hint p{font-size:13px;color:#bbb}

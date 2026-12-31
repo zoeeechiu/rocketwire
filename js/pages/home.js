@@ -208,7 +208,7 @@ async function doCopyProj(){
 // ═══════════════════════════════════════════════════════
 function initCanvas(){
   if(currentPage!=='pg-canvas')return; // user already moved on to another page
-  clearSelSet();
+  setSelMode(false);clearSelSet();
   cv=document.getElementById('cvs');
   sizeCanvas();
   cv.onmousedown=onMD;cv.onmousemove=onMM;cv.onmouseup=onMU;cv.onmouseleave=()=>{if(hoverConnId){hoverConnId=null;redraw();}};

@@ -171,12 +171,11 @@ function onMD(e){
   const sx=e.clientX-r.left,sy=e.clientY-r.top;
   const w=s2w(sx,sy);
   if(e.button===1||(e.button===0&&e.altKey)){panSt={on:true,sx,sy,cx:cam.x,cy:cam.y};cv.style.cursor='grabbing';return;}
-  if(e.button===0&&e.shiftKey){ // rectangle select (clipboard.js)
+  if(e.button===0&&(e.shiftKey||selMode.on)){ // select mode (clipboard.js)
     e.preventDefault(); // no text highlighting
     document.activeElement?.blur?.();window.getSelection()?.removeAllRanges();
     if(!scope())return;
-    clearSysSel();
-    drag={on:true,isMarquee:true,from:w,pos:w};cv.style.cursor='crosshair';
+    startSelecting(w);
     return;
   }
   if(e.button===0){
@@ -240,7 +239,9 @@ function onMM(e){
     if(hid!==hoverConnId){hoverConnId=hid;redraw();}
   }
   if(drag.isMarquee){
-    drag.pos=s2w(sx,sy);marqueeSelect(scope());redraw();return;
+    const p=s2w(sx,sy);
+    if(!drag.moved&&Math.hypot(p.x-drag.from.x,p.y-drag.from.y)*cam.scale<4)return; // still a click
+    drag.moved=true;drag.pos=p;marqueeSelect(scope());redraw();return;
   }
   if(drag.on&&drag.target){
     const w=s2w(sx,sy);
@@ -313,9 +314,9 @@ window.addEventListener('mouseup',e=>{
 function onMU(){
   // A click on empty canvas (no real panning) unselects the system
   if(panSt.empty&&Math.hypot(cam.x-panSt.cx,cam.y-panSt.cy)<4)clearSysSel();
-  if(drag.isMarquee){drag={on:false};cv.style.cursor='default';redraw();return;} // selecting changes nothing
+  if(drag.isMarquee){const m=drag;drag={on:false};finishSelecting(m);return;} // selecting changes nothing
   const d=drag,moved=d.on||panSt.on;
-  drag={on:false};panSt={on:false};cv.style.cursor='default';
+  drag={on:false};panSt={on:false};cv.style.cursor=selMode.on?'crosshair':'default';
   if(d.on&&d.isConnDot){
     if(d.dropSys)moveConnToSystem(d.target,d.dropSys,d.pos,scope());
     redraw(); // clear the drag preview
@@ -334,6 +335,7 @@ function onWheel(e){
 }
 function onDbl(e){
   if(viewMode==='schematic'){schOnDbl(e);return;}
+  if(e.shiftKey||selMode.on)return; // two quick select clicks, not "open"
   const r=cv.getBoundingClientRect();
   const w=s2w(e.clientX-r.left,e.clientY-r.top);
   const conn=hitConn(w.x,w.y);
