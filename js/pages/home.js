@@ -105,7 +105,7 @@ async function createProj(){
   // Show the folder the project was created in, so it's visible right away
   currentFolderId=p.folderId||null;
   // Save locally first
-  try{localStorage.setItem('rw3',JSON.stringify(ST));localStorage.setItem('rw3_folder',currentFolderId||'');}catch(e){}
+  try{localStorage.setItem('rw3',JSON.stringify(ST));localStorage.setItem('rw3_folder',currentFolderId||'');sessionStorage.setItem('rw3_folder',currentFolderId||'');}catch(e){}
   closeM('m-newproj');
   document.getElementById('np-name').value='';document.getElementById('np-desc').value='';
   const s=document.getElementById('home-search');if(s)s.value='';

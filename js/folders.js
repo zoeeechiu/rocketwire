@@ -93,6 +93,7 @@ function persistHome() {
   try {
     localStorage.setItem('rw3', JSON.stringify(ST));
     localStorage.setItem('rw3_folder', currentFolderId || '');
+    sessionStorage.setItem('rw3_folder', currentFolderId || ''); // this tab's own
   } catch (e) {}
 }
 
@@ -233,7 +234,7 @@ load = function () {
     ST.folders = (d && d.folders) || [];
     ST.deletedFolderIds = (d && d.deletedFolderIds) || [];
     ST.foldersOwner = (d && d.foldersOwner) || null;
-    currentFolderId = localStorage.getItem('rw3_folder') || null;
+    currentFolderId = (sessionStorage.getItem('rw3_folder') ?? localStorage.getItem('rw3_folder')) || null;
   } catch (e) {}
   return r;
 };

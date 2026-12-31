@@ -360,6 +360,12 @@ async function pullFromCloud({ manual = false, takeCloud = false, projId = null 
         rebindNavStack(); buildBC(currentPage); redraw();
       } else if (currentPage === 'pg-home') {
         renderHome();
+      } else if (navStack.length) {
+        // The page was refreshed on a connector or a sheet, and the cloud had
+        // something newer: show that, so an old copy is never saved over it
+        rebindNavStack();
+        const gone = currentPage === 'pg-conn' && !scope().connectors.some(c => c.id === activeConnId);
+        goPage(gone || currentPage === 'pg-splice' ? 'pg-canvas' : currentPage);
       }
     }
     if (manual) {
@@ -467,7 +473,11 @@ function goPage(id) {
   if (histBtnEl) histBtnEl.style.display = id === 'pg-home' ? 'none' : ''; // history is per project
   syncButtonLabels();
   // Always persist current page immediately so refresh knows where to return
-  try { localStorage.setItem('rw3_page', id); } catch(e) {}
+  try {
+    localStorage.setItem('rw3_page', id);
+    if (activeProjId) localStorage.setItem('rw3_proj', activeProjId);
+    localStorage.setItem('rw3_nav', JSON.stringify(navStack.map(n => ({ label: n.label, sysId: n.sysId }))));
+  } catch(e) {}
   buildBC(id);
   if (id === 'pg-canvas') { setTimeout(initCanvas, 30); }
   if (id === 'pg-conn') { renderConnPage(); }

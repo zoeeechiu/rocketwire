@@ -90,7 +90,10 @@ async function boot() {
   // below can reopen or render it.
   await purgeDemoProject();
 
-  // Restore last page state — only reopen project if user was actually on canvas
+  // Refreshed: back to exactly where this tab was (history-nav.js)
+  if (restoreTab()) return;
+
+  // New tab: start where RocketWire was last used, if that was a canvas
   const savedPage = localStorage.getItem('rw3_page') || 'pg-home';
   if (savedPage === 'pg-canvas' && activeProjId && ST.projects.find(p => p.id === activeProjId)) {
     wireChVis = {};
