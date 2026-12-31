@@ -1,11 +1,6 @@
 // ═══════════════════════════════════════════════════════
 // CONSTANTS
 // ═══════════════════════════════════════════════════════
-const CREDS = {user:'rocketteam',pass:'launch2026'};
-// Email of a real Supabase user (Dashboard > Authentication > Users) that the
-// shared "rocketteam" login signs in as, so that login can push/sync. Use the
-// same password as CREDS.pass. Leave '' to keep rocketteam local-only.
-const TEAM_SUPABASE_EMAIL = '';
 // Wire colors, in dropdown order. 'none' = no color assigned.
 const WC = ['none','black','brown','red','orange','yellow','green','blue','violet','gray','white','white-black','white-brown','white-red'];
 const WHX = {none:'#ffffff',black:'#2c2c2c',brown:'#795548',red:'#e74c3c',orange:'#e67e22',yellow:'#f1c40f',green:'#27ae60',blue:'#2980b9',violet:'#8e44ad',gray:'#6c757d',white:'#aab0b6',

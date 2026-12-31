@@ -73,7 +73,7 @@ async function boot() {
   load(); // load from localStorage first (instant)
 
   // Check if already signed in via Supabase session
-  const { data: { session } } = await sb.auth.getSession();
+  const { data: { session }, error } = await sb.auth.getSession();
   if (session?.user) {
     sbUser = session.user;
     ST.isLoggedIn = true;
@@ -81,7 +81,9 @@ async function boot() {
     // Keep the app stable: do not auto-pull remote state on every login.
     // Users explicitly push their final changes and can use Sync manually.
   } else if (ST.isLoggedIn) {
-    applyLogin();
+    // No internet: stay logged in, Supabase reconnects by itself.
+    // Otherwise the login has ended.
+    if (isOfflineError(error)) applyLogin(); else sessionEnded();
   }
 
   // Drop the old demo project, locally and from the cloud, before anything

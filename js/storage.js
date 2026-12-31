@@ -173,7 +173,7 @@ async function saveToCloud() {
 async function pushChanges(projId) {
   if (!sbUser) {
     if (ST.isLoggedIn) {
-      notify('Push needs a Supabase account. Log out, then log in with your email account.', 'err');
+      notify('Can’t reach the cloud right now. Your work is saved in this browser. Try again in a moment.', 'warn');
     } else {
       notify('Log in to push changes to all devices', 'err');
       reqAuth(pushChanges);
@@ -283,7 +283,8 @@ function rebindNavStack() {
 let _syncBusy = false, _lastAutoPull = 0;
 async function pullFromCloud({ manual = false, takeCloud = false, projId = null } = {}) {
   if (!sbUser) {
-    if (manual) notify('Sync needs a Supabase account. Log out, then log in with your email account.', 'err');
+    if (manual) notify(ST.isLoggedIn ? 'Can’t reach the cloud right now. Try again in a moment.'
+                                 : 'Log in with your email to sync.', 'warn');
     return false;
   }
   if (_syncBusy) return false;
@@ -388,7 +389,12 @@ function autoPull() {
   pullFromCloud();
 }
 sb.auth.onAuthStateChange((event, session) => {
-  if (session && session.user) sbUser = session.user;
+  if (session && session.user) {
+    sbUser = session.user;
+    // Back after a dropped connection, or logged in from another window
+    if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') { ST.isLoggedIn = true; applyLogin(); }
+  }
+  if (event === 'SIGNED_OUT') sessionEnded();
   if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') setTimeout(autoPull, 0); // never await supabase calls inside this callback
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoPull(); });
@@ -523,11 +529,8 @@ async function doLogin() {
   const pass  = document.getElementById('l-pass').value;
   const err   = document.getElementById('l-err');
 
-  // Try Supabase auth first. If a shared team Supabase account is configured
-  // (TEAM_SUPABASE_EMAIL in constants.js), the "rocketteam" username maps to
-  // it, so that login can sync across devices instead of being local-only.
-  const loginEmail = (email === CREDS.user && TEAM_SUPABASE_EMAIL) ? TEAM_SUPABASE_EMAIL : email;
-  const { data, error } = await sb.auth.signInWithPassword({ email: loginEmail, password: pass });
+  err.style.display = 'none';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
   if (!error && data.user) {
     sbUser = data.user;
     ST.isLoggedIn = true; save(); applyLogin();
@@ -535,17 +538,13 @@ async function doLogin() {
     if (authCb) { authCb(); authCb = null; }
     return;
   }
-
-  // Fallback: original hardcoded credentials
-  if (email === CREDS.user && pass === CREDS.pass) {
-    ST.isLoggedIn = true; save(); applyLogin();
-    closeM('m-login'); notify('Logged in', 'ok');
-    if (authCb) { authCb(); authCb = null; }
-    return;
-  }
-
+  err.textContent = isOfflineError(error) ? 'Can’t reach the server. Check your internet connection and try again.'
+    : /not confirmed/i.test(error?.message || '') ? 'Confirm your email first, using the link that was sent to you.'
+    : 'Wrong email or password.';
   err.style.display = 'block';
 }
+// The login server couldn't be reached (as opposed to it saying no)
+function isOfflineError(e) { return e?.name === 'AuthRetryableFetchError'; }
 
 async function doSignup() {
   const email = document.getElementById('l-user').value.trim();
@@ -559,17 +558,30 @@ function applyLogin() {
   document.getElementById('area-login').style.display = 'none';
   document.getElementById('push-wrap').style.display = 'flex';
   const ua = document.getElementById('area-user'); ua.style.display = 'flex'; ua.style.alignItems = 'center';
-  document.getElementById('udisp').textContent = sbUser ? sbUser.email : CREDS.user;
+  document.getElementById('udisp').textContent = sbUser ? sbUser.email : 'Reconnecting…';
+}
+function showLoggedOut() {
+  document.getElementById('area-login').style.display = 'flex';
+  document.getElementById('push-wrap').style.display = 'none';
+  document.getElementById('area-user').style.display = 'none';
+}
+// The login is no longer valid (expired, or logged out in another window).
+// Projects stay in this browser.
+function sessionEnded() {
+  sbUser = null;
+  if (!ST.isLoggedIn) return;
+  ST.isLoggedIn = false; persistLocal(); showLoggedOut();
+  notify('You’re logged out. Log in with your email to keep editing. Your projects are still saved in this browser.', 'warn');
 }
 
 async function doLogout() {
   stopPolling();
-  if (sbUser) await sb.auth.signOut();
-  sbUser = null;
   ST.isLoggedIn = false; save();
-  document.getElementById('area-login').style.display = 'flex';
-  document.getElementById('push-wrap').style.display = 'none';
-  document.getElementById('area-user').style.display = 'none';
+  // 'local': only this browser. The default would log out every teammate too,
+  // since they share the account.
+  await sb.auth.signOut({ scope: 'local' });
+  sbUser = null;
+  showLoggedOut();
   notify('Logged out');
 }
 

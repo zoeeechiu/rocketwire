@@ -235,14 +235,13 @@
 
 <!-- MODALS -->
 <div class="mbg" id="m-login" style="display:none">
-  <div class="modal"><h2>Team login</h2><div class="msub">Enter credentials to make changes.</div>
+  <div class="modal"><h2>Log in</h2><div class="msub">Log in with your team’s email to make changes.</div>
     <form autocomplete="on" onsubmit="doLogin();return false;">
-    <div class="mf"><label>Username</label><input id="l-user" name="username" autocomplete="username" placeholder="rocketteam"></div>
+    <div class="mf"><label>Email</label><input id="l-user" name="username" type="email" autocomplete="username" placeholder="team@example.com"></div>
     <div class="mf"><label>Password</label><input id="l-pass" name="password" type="password" autocomplete="current-password" placeholder="••••••••">
-      <div class="errmsg" id="l-err">Invalid credentials.</div></div>
+      <div class="errmsg" id="l-err">Wrong email or password.</div></div>
     <div class="mbtns"><button type="button" class="btn btn-gh" onclick="closeM('m-login')">Cancel</button><button type="submit" class="btn btn-red">Log in</button>
-      <button type="button" class="btn btn-ol" style="width:100%;margin-top:8px" onclick="doSignup()">Create account</button>
-      <div style="font-size:11px;color:#aaa;text-align:center;margin-top:8px">Or use team login: <b>rocketteam</b></div></div>
+      <button type="button" class="btn btn-ol" style="width:100%;margin-top:8px" onclick="doSignup()">Create account</button></div>
     </form>
   </div>
 </div>
@@ -377,12 +376,12 @@
 <div id="notif"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase.js?v=1790380042"></script>
-  <script src="js/constants.js?v=1790382100"></script>
+  <script src="js/constants.js?v=1790553600"></script>
   <script src="js/bundle.js?v=1790381000"></script>
   <script src="js/current-link.js?v=1790381900"></script>
   <script src="js/state.js?v=1790380042"></script>
   <script src="js/project-sync.js?v=1790380042"></script>
-  <script src="js/storage.js?v=1790381600"></script>
+  <script src="js/storage.js?v=1790553600"></script>
   <script src="js/undo.js?v=1790381200"></script>
   <script src="js/pages/home.js?v=1790382300"></script>
   <script src="js/folders.js?v=1790380042"></script>
@@ -401,7 +400,7 @@
   <script src="js/pages/connector-inventory.js?v=1790381000"></script>
   <script src="js/pages/harness.js?v=1790381200"></script>
   <script src="js/history-nav.js?v=1790380042"></script>
-  <script src="js/export.js?v=1790380042"></script>
+  <script src="js/export.js?v=1790553600"></script>
   <script src="js/pages/history.js?v=1790382200"></script>
   <script src="js/multi-window.js?v=1790381700"></script>
 </body>

@@ -12,13 +12,13 @@ A browser-based tool for designing and documenting rocket electrical harnesses. 
 - **Projects and folders** on the home page, with nested folders
 - **Undo / redo** (Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z)
 - **CSV and PDF export** of the wiring table
-- **Cloud sync** (optional) through Supabase: push and pull projects across devices, with automatic merging of changes
+- **Cloud sync** through Supabase: push and pull projects across devices, with automatic merging of changes
 
 ## Quick start
 
 Open `index.html` in a browser. Your work is saved in the browser's local storage.
 
-Cloud sync is optional and needs a Supabase project (see below). Without it you can still use the app locally with the offline login.
+Editing needs a login, so you need a Supabase project (see below). Once logged in, you can keep working if the connection drops, and push when it is back.
 
 ## User guide
 
@@ -41,12 +41,13 @@ It walks through everything a new team needs, and keeps your accounts and data c
 6. Host the site (GitHub Pages or similar)
 7. Test the sync
 
-The two code changes involved:
+The code change involved:
 
 | File | What to change |
 |---|---|
 | `js/supabase.js` | `SUPABASE_URL` and `SUPABASE_KEY` (your project's URL and publishable key) |
-| `js/constants.js` | `CREDS.pass`, the offline fallback password. Set it to a long random value |
+
+The setup guide PDF also describes a `CREDS` offline login in `js/constants.js`. It has been removed, so skip that part.
 
 ### Accounts and collaboration
 
@@ -63,7 +64,6 @@ Projects belong to the account that is signed in, and an account can only see it
 
 - Everything in `js/` is visible to anyone who opens the site, even if the repo is private. Never put a Supabase `secret` or `service_role` key, or your database password, in these files.
 - The `sb_publishable_` key in `js/supabase.js` is meant to be public. Row-level security in Supabase is what protects the data, so do not skip that step in the guide.
-- The username and password in `js/constants.js` only give offline access with no syncing. They are not a secure login.
 
 ## Project structure
 
@@ -75,7 +75,7 @@ rocketwire/
 │   ├── styles.css          # Main styles
 │   └── folders.css         # Home page folder styles
 ├── js/
-│   ├── constants.js        # Pinouts, wire colors, connector types, offline login
+│   ├── constants.js        # Pinouts, wire colors, connector types
 │   ├── state.js            # Global state (ST, camera, drag state, navigation stack)
 │   ├── supabase.js         # Supabase URL, key and client
 │   ├── storage.js          # save/load, cloud push/pull, login and sign-up
